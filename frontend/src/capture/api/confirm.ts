@@ -1,4 +1,4 @@
-import type { CaptureAction, SheetOutcome } from "./state"
+import type { CaptureAction, SheetOutcome } from "../state"
 import { FALLBACK_MESSAGE, isSignedOut, readErrorMessage, REQUEST_HEADERS } from "./requests"
 
 // The client limit on a confirm and on Post to Sheet: the append

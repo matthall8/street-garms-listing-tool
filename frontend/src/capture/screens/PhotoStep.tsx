@@ -1,6 +1,6 @@
 import type { ChangeEvent } from "react"
 import { CameraIcon, ClockIcon, TagIcon, UprightIcon } from "./icons"
-import type { CaptureState } from "./state"
+import type { CaptureState } from "../state"
 import { Photo } from "./Photo"
 import { Button } from "./Button"
 

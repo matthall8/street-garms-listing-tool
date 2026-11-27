@@ -1,4 +1,4 @@
-import type { CaptureAction, ItemCreated } from "./state"
+import type { CaptureAction, ItemCreated } from "../state"
 import { isSignedOut, readErrorMessage, REQUEST_HEADERS } from "./requests"
 
 export const UPLOAD_TIMEOUT_MS = 120000

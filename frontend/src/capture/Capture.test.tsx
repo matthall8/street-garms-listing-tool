@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Capture } from './Capture'
-import { READ_SLOW_MS, UPLOAD_TIMEOUT_MS } from './upload'
+import { READ_SLOW_MS, UPLOAD_TIMEOUT_MS } from './api/upload'
 
 // Invented values, made at runtime: no code-shaped literals in tracked files.
 const ID = crypto.randomUUID()

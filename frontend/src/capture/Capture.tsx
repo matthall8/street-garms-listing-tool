@@ -1,8 +1,8 @@
 import { useReducer } from "react"
-import { Button } from "./Button"
-import { PhotoStep } from "./PhotoStep"
+import { Button } from "./screens/Button"
+import { PhotoStep } from "./screens/PhotoStep"
 import { captureReducer, initialCapture } from "./state"
-import { READ_SLOW_MS, UPLOAD_TIMEOUT_MS, uploadPhoto } from "./upload"
+import { READ_SLOW_MS, UPLOAD_TIMEOUT_MS, uploadPhoto } from "./api/upload"
 
 export function Capture() {
     const [model, dispatch] = useReducer(captureReducer, initialCapture)

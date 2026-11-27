@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { PhotoStep } from './PhotoStep'
-import type { CaptureState } from './state'
+import type { CaptureState } from '../state'
 
 type StepState = Extract<CaptureState, { status: 'idle' | 'preview' | 'uploading' }>
 
