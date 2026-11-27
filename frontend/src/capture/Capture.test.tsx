@@ -1,20 +1,26 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Capture } from './Capture'
-import { FALLBACK_MESSAGE } from './requests'
-import { UPLOAD_TIMEOUT_MS } from './upload'
+import { READ_SLOW_MS, UPLOAD_TIMEOUT_MS } from './upload'
 
 // Invented values, made at runtime: no code-shaped literals in tracked files.
 const ID = crypto.randomUUID()
 const VALUE = 'NOT-A-REAL-VALUE'
-const NO_PHOTO = 'Add a photo of the label showing the ART number.'
+const READING = 'Reading the ART number…'
+const SLOW = "Still reading, this one's taking longer"
 
 const photo = () => new File(['x'], 'label.jpg', { type: 'image/jpeg' })
 const json = (body: unknown, status: number) => new Response(JSON.stringify(body), { status })
 
 const choose = (file: File) =>
   fireEvent.change(screen.getByLabelText(/open camera/i), { target: { files: [file] } })
-const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Read label' }))
+const read = () => fireEvent.click(screen.getByRole('button', { name: 'Read label' }))
+const chooseAndRead = (file = photo()) => {
+  choose(file)
+  read()
+}
+// The placeholder screens show their status name until ConfirmStep and MessageScreen.
+const placeholder = (status: string) => screen.findByText(status, { selector: 'p' })
 
 // A fetch that answers with `response` at once.
 const fetchResolving = (response: Response) => {
@@ -50,111 +56,107 @@ afterEach(() => {
 })
 
 describe('idle', () => {
-  it('shows the photo input and the read button, with no message', () => {
+  it('shows the camera input and no Read label', () => {
     render(<Capture />)
     expect(screen.getByLabelText(/open camera/i)).toHaveAttribute('type', 'file')
     expect(screen.getByLabelText(/open camera/i)).not.toHaveAttribute('capture')
-    expect(screen.getByRole('button', { name: 'Read label' })).toBeEnabled()
-    expect(screen.queryByText(NO_PHOTO)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Read label' })).not.toBeInTheDocument()
   })
 
-  it('submit with no photo shows the message and sends nothing (decision 10)', () => {
+  it('an empty File stays on idle and sends nothing', () => {
     const fake = fetchResolving(json({ id: ID, value_shown: VALUE }, 200))
     render(<Capture />)
-
-    submit()
-
-    expect(screen.getByText(NO_PHOTO)).toBeInTheDocument()
-    expect(fake).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Read label' })).toBeInTheDocument()
-  })
-
-  it('choosing a photo shows it is ready and clears the message', () => {
-    render(<Capture />)
-    submit()
-    choose(photo())
-    expect(screen.getByText('Photo ready')).toBeInTheDocument()
-    expect(screen.getByText('label.jpg, tap to change')).toBeInTheDocument()
-    expect(screen.queryByText(NO_PHOTO)).not.toBeInTheDocument()
-  })
-
-  it('an empty file counts as no photo', () => {
-    const fake = fetchResolving(json({ id: ID, value_shown: VALUE }, 200))
-    render(<Capture />)
-
     choose(new File([], ''))
-    submit()
-
-    expect(screen.getByText(NO_PHOTO)).toBeInTheDocument()
+    expect(screen.getByLabelText(/open camera/i)).toBeInTheDocument()
     expect(fake).not.toHaveBeenCalled()
   })
 })
 
-describe('after a submit', () => {
-  it('shows uploading while the request is in flight', () => {
-    fetchPending()
+describe('preview', () => {
+  it('a chosen photo shows with Read label, and nothing is sent yet', () => {
+    const fake = fetchResolving(json({ id: ID, value_shown: VALUE }, 200))
     render(<Capture />)
     choose(photo())
-    submit()
-    expect(screen.getByText('Reading the label')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Attached photo of the label' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Read label' })).toBeEnabled()
+    expect(fake).not.toHaveBeenCalled()
   })
 
-  it('sends the chosen file itself', async () => {
+  it('Retake goes back to the camera and sends nothing', () => {
+    const fake = fetchResolving(json({ id: ID, value_shown: VALUE }, 200))
+    render(<Capture />)
+    choose(photo())
+    fireEvent.click(screen.getByRole('button', { name: 'Retake' }))
+    expect(screen.getByLabelText(/open camera/i)).toBeInTheDocument()
+    expect(fake).not.toHaveBeenCalled()
+  })
+})
+
+describe('Read label', () => {
+  it('shows reading while the request is in flight', () => {
+    fetchPending()
+    render(<Capture />)
+    chooseAndRead()
+    expect(screen.getByRole('status')).toHaveTextContent(READING)
+    expect(screen.getByRole('button', { name: 'Reading…' })).toBeDisabled()
+  })
+
+  it('sends the chosen File itself', async () => {
     const fake = fetchResolving(json({ id: ID, value_shown: VALUE }, 200))
     const file = photo()
     render(<Capture />)
-    choose(file)
-    submit()
-    await screen.findByText(`Read: ${VALUE}`)
+    chooseAndRead(file)
+    await placeholder('read')
     expect(((fake.mock.calls[0][1] as RequestInit).body as FormData).get('art_photo')).toBe(file)
   })
 
-  it('a read reaches the read placeholder with its value', async () => {
-    fetchResolving(json({ id: ID, value_shown: VALUE }, 200))
+  it('a second tap sends no second request', () => {
+    const request = fetchPending()
     render(<Capture />)
-    choose(photo())
-    submit()
-    expect(await screen.findByText(`Read: ${VALUE}`)).toBeInTheDocument()
-  })
-
-  it('an empty read reaches the empty placeholder', async () => {
-    fetchResolving(json({ id: ID, value_shown: null }, 200))
-    render(<Capture />)
-    choose(photo())
-    submit()
-    expect(await screen.findByText('Empty')).toBeInTheDocument()
-  })
-
-  it("a rejected upload shows the server's detail", async () => {
-    fetchResolving(json({ detail: 'Message from the server.' }, 400))
-    render(<Capture />)
-    choose(photo())
-    submit()
-    expect(await screen.findByText('Failed: Message from the server.')).toBeInTheDocument()
-  })
-
-  it('a network error shows the fallback', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
-    render(<Capture />)
-    choose(photo())
-    submit()
-    expect(await screen.findByText(`Failed: ${FALLBACK_MESSAGE}`)).toBeInTheDocument()
-  })
-
-  it('upload again returns to the form, with no message', async () => {
-    fetchResolving(json({ detail: 'Message from the server.' }, 400))
-    render(<Capture />)
-    submit() // first, the missing-photo message
-    choose(photo())
-    submit()
-    fireEvent.click(await screen.findByRole('button', { name: 'Upload again' }))
-
-    expect(screen.getByRole('button', { name: 'Read label' })).toBeInTheDocument()
-    expect(screen.queryByText(NO_PHOTO)).not.toBeInTheDocument()
+    chooseAndRead()
+    fireEvent.click(screen.getByRole('button', { name: 'Reading…' }))
+    expect(request.fake).toHaveBeenCalledOnce()
   })
 })
 
-describe('the 2-minute limit (decision 14)', () => {
+describe('the read comes back', () => {
+  it.each([
+    ['a value', json({ id: ID, value_shown: VALUE }, 200), 'read'],
+    ['an empty read', json({ id: ID, value_shown: null }, 200), 'empty'],
+    ['a 400', json({ detail: 'Message from the server.' }, 400), 'unsupported'],
+    ['a 413', json({ detail: 'Message from the server.' }, 413), 'unsupported'],
+    ['a 502', json({ detail: 'Message from the server.' }, 502), 'failed'],
+    [
+      "IAP's 401",
+      new Response(null, { status: 401, headers: { 'X-Goog-IAP-Generated-Response': 'true' } }),
+      'signedOut',
+    ],
+  ])('%s reaches %s', async (_name, response, status) => {
+    fetchResolving(response)
+    render(<Capture />)
+    chooseAndRead()
+    expect(await placeholder(status)).toBeInTheDocument()
+  })
+
+  it('a network error reaches failed', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    render(<Capture />)
+    chooseAndRead()
+    expect(await placeholder('failed')).toBeInTheDocument()
+  })
+
+  it('a second failure in a row, after a retake, reaches downtime', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ detail: 'x' }, 502)))
+    render(<Capture />)
+    chooseAndRead()
+    await placeholder('failed')
+    fireEvent.click(screen.getByRole('button', { name: 'Upload again' }))
+    chooseAndRead()
+    expect(await placeholder('downtime')).toBeInTheDocument()
+  })
+})
+
+describe('the 2-minute limit', () => {
   it('is 120,000 ms (ADR-0008, D2)', () => {
     expect(UPLOAD_TIMEOUT_MS).toBe(120_000)
   })
@@ -163,51 +165,54 @@ describe('the 2-minute limit (decision 14)', () => {
     vi.useFakeTimers()
     const request = fetchPending()
     render(<Capture />)
-    choose(photo())
-    submit()
+    chooseAndRead()
 
     await act(() => vi.advanceTimersByTimeAsync(UPLOAD_TIMEOUT_MS - 1))
     expect(request.signal().aborted).toBe(false)
-    expect(screen.getByText('Reading the label')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeInTheDocument()
 
     await act(() => vi.advanceTimersByTimeAsync(1))
     expect(request.signal().aborted).toBe(true)
-    expect(screen.getByText('Timed Out')).toBeInTheDocument()
+    expect(screen.getByText('timedOut', { selector: 'p' })).toBeInTheDocument()
   })
 
-  it('a response before the limit clears the timer, so nothing aborts later', async () => {
+  it('a response before the limit clears both timers, so nothing fires later', async () => {
     vi.useFakeTimers()
     const request = fetchPending()
     render(<Capture />)
-    choose(photo())
-    submit()
+    chooseAndRead()
 
-    await act(() => vi.advanceTimersByTimeAsync(30_000))
+    await act(() => vi.advanceTimersByTimeAsync(10_000))
     await act(async () => {
       request.respond(json({ id: ID, value_shown: VALUE }, 200))
       await vi.advanceTimersByTimeAsync(0)
     })
-    expect(screen.getByText(`Read: ${VALUE}`)).toBeInTheDocument()
+    expect(screen.getByText('read', { selector: 'p' })).toBeInTheDocument()
     expect(vi.getTimerCount()).toBe(0)
 
     await act(() => vi.advanceTimersByTimeAsync(UPLOAD_TIMEOUT_MS))
     expect(request.signal().aborted).toBe(false)
-    expect(screen.getByText(`Read: ${VALUE}`)).toBeInTheDocument()
+    expect(screen.getByText('read', { selector: 'p' })).toBeInTheDocument()
+  })
+})
+
+describe('the slow line', () => {
+  it('is 30,000 ms', () => {
+    expect(READ_SLOW_MS).toBe(30_000)
   })
 
-  it('while uploading, submit cannot start a second request', () => {
+  it('switches at 30,000 ms, not before, while the request keeps running', async () => {
     vi.useFakeTimers()
     const request = fetchPending()
     render(<Capture />)
-    const form = screen.getByRole('button', { name: 'Read label' }).closest('form') as HTMLFormElement
-    choose(photo())
-    submit()
+    chooseAndRead()
 
-    // The form is gone while uploading; submitting the old one does nothing.
-    expect(screen.queryByRole('button', { name: 'Read label' })).not.toBeInTheDocument()
-    fireEvent.submit(form)
+    await act(() => vi.advanceTimersByTimeAsync(READ_SLOW_MS - 1))
+    expect(screen.getByRole('status')).toHaveTextContent(READING)
 
-    expect(request.fake).toHaveBeenCalledOnce()
-    expect(vi.getTimerCount()).toBe(1)
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    expect(screen.getByRole('status')).toHaveTextContent(SLOW)
+    expect(request.signal().aborted).toBe(false)
+    expect(screen.getByRole('button', { name: 'Reading…' })).toBeDisabled()
   })
 })

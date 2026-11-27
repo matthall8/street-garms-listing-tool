@@ -25,6 +25,27 @@ export function TagIcon({ className }: IconProps) {
   )
 }
 
+export function UprightIcon({ className }: IconProps) {
+  // Lucide's square-arrow-up.
+  return (
+    <svg {...outline} className={className}>
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="m16 12-4-4-4 4" />
+      <path d="M12 16V8" />
+    </svg>
+  )
+}
+
+export function ClockIcon({ className }: IconProps) {
+  // Lucide's clock.
+  return (
+    <svg {...outline} className={className}>
+      <circle cx="12" cy="12" r="10" />
+      <polyline points="12 6 12 12 16 14" />
+    </svg>
+  )
+}
+
 export function CameraIcon({ className }: IconProps) {
   return (
     <svg {...outline} className={className}>

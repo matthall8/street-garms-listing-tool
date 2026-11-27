@@ -2,6 +2,9 @@ import type { CaptureAction, ItemCreated } from "./state"
 import { isSignedOut, readErrorMessage, REQUEST_HEADERS } from "./requests"
 
 export const UPLOAD_TIMEOUT_MS = 120000
+// The reading screen's switch to the slow line, while the 120 s limit keeps
+// running: a warm read is 1.4–3.0 s and a cold start 13.4 s.
+export const READ_SLOW_MS = 30000
 
 export const uploadPhoto = async (file: File, abortSignal: AbortSignal): Promise<CaptureAction> => {
   const formData = new FormData()
