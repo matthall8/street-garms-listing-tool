@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { FALLBACK_MESSAGE, uploadPhoto } from './upload'
+import { FALLBACK_MESSAGE } from './requests'
+import { uploadPhoto } from './upload'
 
 // Invented values, made at runtime: no code-shaped literals in tracked files.
 const ID = crypto.randomUUID()
@@ -14,6 +15,8 @@ const fetchResolving = (response: Response) => {
   vi.stubGlobal('fetch', fake)
   return fake
 }
+
+const upload = () => uploadPhoto(photo(), new AbortController().signal)
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -33,57 +36,67 @@ describe('the request', () => {
     expect(init.method).toBe('POST')
     expect(init.signal).toBe(signal)
     expect(init.body).toBeInstanceOf(FormData)
-    // The same File object, unchanged (decision 13), under the schema's field name.
+    // The same File object, unchanged, under the schema's field name.
     expect((init.body as FormData).get('art_photo')).toBe(file)
+  })
+
+  it('sends X-Requested-With so IAP answers with a 401, and no Content-Type', async () => {
+    const fake = fetchResolving(json({ id: ID, value_shown: VALUE }, 200))
+    await upload()
+    const headers = new Headers(fake.mock.calls[0][1].headers)
+    expect(headers.get('X-Requested-With')).toBe('XMLHttpRequest')
     // The browser sets the multipart boundary; a hand-set Content-Type would break it.
-    expect(init.headers).toBeUndefined()
+    expect(headers.has('Content-Type')).toBe(false)
   })
 })
 
 describe('a 200', () => {
   it.each([VALUE, null])('becomes successfulResponse with the body (value %s)', async (value_shown) => {
     fetchResolving(json({ id: ID, value_shown }, 200))
-    expect(await uploadPhoto(photo(), new AbortController().signal)).toEqual({
-      type: 'successfulResponse',
-      id: ID,
-      value_shown,
-    })
+    expect(await upload()).toEqual({ type: 'successfulResponse', id: ID, value_shown })
   })
 
-  it('with a body that is not JSON gets the fallback, never a throw', async () => {
+  it('with a body that is not JSON becomes failedResponse, never a throw', async () => {
     fetchResolving(new Response('<html><body>Signed out</body></html>', { status: 200 }))
-    expect(await uploadPhoto(photo(), new AbortController().signal)).toEqual({
-      type: 'failedResponse',
-      errorMessage: FALLBACK_MESSAGE,
-    })
+    expect(await upload()).toEqual({ type: 'failedResponse' })
   })
 })
 
-describe('not a 200 (decision 9)', () => {
-  it.each([400, 413, 502])('JSON with a string detail shows that detail (%i)', async (status) => {
+describe("IAP's 401", () => {
+  it('becomes signedOut', async () => {
+    fetchResolving(
+      new Response('<html>IAP</html>', { status: 401, headers: { 'X-Goog-IAP-Generated-Response': 'true' } }),
+    )
+    expect(await upload()).toEqual({ type: 'signedOut' })
+  })
+
+  it('a 401 without the IAP header is a failed read', async () => {
+    fetchResolving(json({ detail: 'Message from the server.' }, 401))
+    expect(await upload()).toEqual({ type: 'failedResponse' })
+  })
+})
+
+describe('split by status', () => {
+  it.each([400, 413])("%i becomes uploadRejected with the server's detail", async (status) => {
     fetchResolving(json({ detail: 'Message from the server.' }, status))
-    expect(await uploadPhoto(photo(), new AbortController().signal)).toEqual({
-      type: 'failedResponse',
-      errorMessage: 'Message from the server.',
-    })
+    expect(await upload()).toEqual({ type: 'uploadRejected', errorMessage: 'Message from the server.' })
   })
 
-  it('an HTML error page gets the fallback, never the raw body', async () => {
-    fetchResolving(new Response('<html><body>Service Unavailable</body></html>', { status: 503 }))
-    expect(await uploadPhoto(photo(), new AbortController().signal)).toEqual({
-      type: 'failedResponse',
-      errorMessage: FALLBACK_MESSAGE,
-    })
+  it.each([400, 413])('%i with a body that is not JSON is still uploadRejected, with the fallback', async (status) => {
+    fetchResolving(new Response('<html><body>Bad Request</body></html>', { status }))
+    expect(await upload()).toEqual({ type: 'uploadRejected', errorMessage: FALLBACK_MESSAGE })
   })
 
-  it.each([{}, { detail: 5 }, { detail: null }, null, 'a string', ['detail']])(
-    'JSON without a string detail gets the fallback (%j)',
-    async (body) => {
-      fetchResolving(json(body, 400))
-      expect(await uploadPhoto(photo(), new AbortController().signal)).toEqual({
-        type: 'failedResponse',
-        errorMessage: FALLBACK_MESSAGE,
-      })
+  it('400 with JSON but no string detail is uploadRejected with the fallback', async () => {
+    fetchResolving(json({ detail: 5 }, 400))
+    expect(await upload()).toEqual({ type: 'uploadRejected', errorMessage: FALLBACK_MESSAGE })
+  })
+
+  it.each([404, 409, 500, 502, 503])(
+    '%i becomes failedResponse, which carries no message: read failed has fixed wording',
+    async (status) => {
+      fetchResolving(json({ detail: 'Message from the server.' }, status))
+      expect(await upload()).toEqual({ type: 'failedResponse' })
     },
   )
 })
@@ -110,11 +123,8 @@ describe('no response', () => {
     expect(await result).toEqual({ type: 'timeout' })
   })
 
-  it('a network error, with no abort, gets the fallback', async () => {
+  it('a network error, with no abort, becomes failedResponse', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
-    expect(await uploadPhoto(photo(), new AbortController().signal)).toEqual({
-      type: 'failedResponse',
-      errorMessage: FALLBACK_MESSAGE,
-    })
+    expect(await upload()).toEqual({ type: 'failedResponse' })
   })
 })

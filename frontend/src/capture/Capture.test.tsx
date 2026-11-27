@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Capture } from './Capture'
-import { FALLBACK_MESSAGE, UPLOAD_TIMEOUT_MS } from './upload'
+import { FALLBACK_MESSAGE } from './requests'
+import { UPLOAD_TIMEOUT_MS } from './upload'
 
 // Invented values, made at runtime: no code-shaped literals in tracked files.
 const ID = crypto.randomUUID()

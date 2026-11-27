@@ -1,6 +1,6 @@
 import type { CaptureAction, ItemCreated } from "./state"
+import { isSignedOut, readErrorMessage, REQUEST_HEADERS } from "./requests"
 
-export const FALLBACK_MESSAGE = "Something went wrong. Please try again."
 export const UPLOAD_TIMEOUT_MS = 120000
 
 export const uploadPhoto = async (file: File, abortSignal: AbortSignal): Promise<CaptureAction> => {
@@ -11,33 +11,30 @@ export const uploadPhoto = async (file: File, abortSignal: AbortSignal): Promise
       method: "POST",
       body: formData,
       signal: abortSignal,
+      headers: REQUEST_HEADERS,
     })
     // 200: return the item details
     if (response.ok) {
       const body: ItemCreated = await response.json()
       return { type: "successfulResponse", id: body.id, value_shown: body.value_shown }
     }
-    // Not a 200
-    let errorBody: unknown
-    try {
-      errorBody = await response.json()
-    } catch {
-      return { type: "failedResponse", errorMessage: FALLBACK_MESSAGE }
+    // IAP's 401: the sign-in has expired.
+    if (isSignedOut(response)) {
+      return { type: "signedOut" }
     }
-    if (
-      typeof errorBody === "object" &&
-      errorBody !== null &&
-      "detail" in errorBody &&
-      typeof errorBody.detail === "string"
-    ) {
-      return { type: "failedResponse", errorMessage: errorBody.detail }
+    // 400 or 413: the photo was refused; its detail says why.
+    if (response.status === 400 || response.status === 413) {
+      const errorMessage = await readErrorMessage(response)
+      return { type: "uploadRejected", errorMessage }
     }
-    return { type: "failedResponse", errorMessage: FALLBACK_MESSAGE }
+    // Any other status: read failed, with fixed wording, so the body is not read.
+    return { type: "failedResponse" }
   } catch {
-    // No response: the 2-minute timer aborted it, or the network failed.
+    // No response (the 2-minute timer aborted it, or the network failed), or a
+    // 200 whose body isn't JSON.
     if (abortSignal.aborted) {
       return { type: "timeout" }
     }
-    return { type: "failedResponse", errorMessage: FALLBACK_MESSAGE }
+    return { type: "failedResponse" }
   }
 }
