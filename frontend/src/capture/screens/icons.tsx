@@ -54,3 +54,73 @@ export function CameraIcon({ className }: IconProps) {
     </svg>
   )
 }
+
+// The message screens' icons, named for what they mean.
+
+export function AlertIcon({ className }: IconProps) {
+  // Lucide's circle-alert.
+  return (
+    <svg {...outline} className={className}>
+      <circle cx="12" cy="12" r="10" />
+      <line x1="12" x2="12" y1="8" y2="12" />
+      <line x1="12" x2="12.01" y1="16" y2="16" />
+    </svg>
+  )
+}
+
+export function UnsupportedIcon({ className }: IconProps) {
+  // Lucide's file-x.
+  return (
+    <svg {...outline} className={className}>
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      <path d="m14.5 12.5-5 5" />
+      <path d="m9.5 12.5 5 5" />
+    </svg>
+  )
+}
+
+export function NoNumberIcon({ className }: IconProps) {
+  // Lucide's search-x.
+  return (
+    <svg {...outline} className={className}>
+      <path d="m13.5 8.5-5 5" />
+      <path d="m8.5 8.5 5 5" />
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </svg>
+  )
+}
+
+export function SavedIcon({ className }: IconProps) {
+  // Lucide's circle-check.
+  return (
+    <svg {...outline} className={className}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
+  )
+}
+
+export function SheetIcon({ className }: IconProps) {
+  // Lucide's table.
+  return (
+    <svg {...outline} className={className}>
+      <path d="M12 3v18" />
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M3 9h18" />
+      <path d="M3 15h18" />
+    </svg>
+  )
+}
+
+export function SignInIcon({ className }: IconProps) {
+  // Lucide's log-in.
+  return (
+    <svg {...outline} className={className}>
+      <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+      <polyline points="10 17 15 12 10 7" />
+      <line x1="15" x2="3" y1="12" y2="12" />
+    </svg>
+  )
+}

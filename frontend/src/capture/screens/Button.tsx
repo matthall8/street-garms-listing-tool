@@ -1,17 +1,24 @@
 import type { ComponentProps } from "react"
 
-// The one full-width action button. Its style lives here only (ADR-0008, D10),
-// so callers pass behaviour and content, never a className.
+// The full-width action button: solid green for a screen's main action,
+// outlined for the second. Its style lives here only (ADR-0008, D10), so
+// callers pass behaviour, content and a variant, never a className.
 type ButtonProps = Omit<ComponentProps<"button">, "className" | "type"> & {
     type: "button" | "submit"
+    variant?: "primary" | "secondary"
 }
 
-export function Button(props: ButtonProps) {
+const VARIANTS = {
+    primary: "bg-brand-green",
+    secondary: "border-2 border-white",
+}
+
+export function Button({ variant = "primary", ...props }: ButtonProps) {
     return (
         <button
             {...props}
             className={
-                "w-full rounded-xl bg-brand-green py-4 text-lg font-bold uppercase tracking-wide " +
+                `w-full rounded-xl py-4 text-lg font-bold uppercase tracking-wide ${VARIANTS[variant]} ` +
                 "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             }
         />
