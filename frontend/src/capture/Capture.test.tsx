@@ -19,8 +19,12 @@ const chooseAndRead = (file = photo()) => {
   choose(file)
   read()
 }
-// The placeholder screens show their status name until ConfirmStep and MessageScreen.
+// The confirm screens are a placeholder showing the status name until ConfirmStep.
 const placeholder = (status: string) => screen.findByText(status, { selector: 'p' })
+// A message screen, found by its heading.
+const titled = (name: RegExp) => screen.findByRole('heading', { level: 2, name })
+const COULDNT_READ = /couldn.t read it/i
+const TIMED_OUT = 'The read took too long. Try again with the same photo, or retake it.'
 
 // A fetch that answers with `response` at once.
 const fetchResolving = (response: Response) => {
@@ -120,39 +124,97 @@ describe('Read label', () => {
 })
 
 describe('the read comes back', () => {
+  it('a value reaches the confirm screen', async () => {
+    fetchResolving(json({ id: ID, value_shown: VALUE }, 200))
+    render(<Capture />)
+    chooseAndRead()
+    expect(await placeholder('read')).toBeInTheDocument()
+  })
+
   it.each([
-    ['a value', json({ id: ID, value_shown: VALUE }, 200), 'read'],
-    ['an empty read', json({ id: ID, value_shown: null }, 200), 'empty'],
-    ['a 400', json({ detail: 'Message from the server.' }, 400), 'unsupported'],
-    ['a 413', json({ detail: 'Message from the server.' }, 413), 'unsupported'],
-    ['a 502', json({ detail: 'Message from the server.' }, 502), 'failed'],
+    ['an empty read', json({ id: ID, value_shown: null }, 200), /no number from this photo/i],
+    ['a 400', json({ detail: 'Message from the server.' }, 400), /can.t use this photo/i],
+    ['a 413', json({ detail: 'Message from the server.' }, 413), /can.t use this photo/i],
+    ['a 502', json({ detail: 'Message from the server.' }, 502), COULDNT_READ],
     [
       "IAP's 401",
       new Response(null, { status: 401, headers: { 'X-Goog-IAP-Generated-Response': 'true' } }),
-      'signedOut',
+      /sign in again/i,
     ],
-  ])('%s reaches %s', async (_name, response, status) => {
+  ])('%s reaches the screen titled %s', async (_name, response, heading) => {
     fetchResolving(response)
     render(<Capture />)
     chooseAndRead()
-    expect(await placeholder(status)).toBeInTheDocument()
+    expect(await titled(heading)).toBeInTheDocument()
   })
 
-  it('a network error reaches failed', async () => {
+  it("a rejected upload shows the server's detail", async () => {
+    fetchResolving(json({ detail: 'Message from the server.' }, 413))
+    render(<Capture />)
+    chooseAndRead()
+    expect(await screen.findByText('Message from the server.')).toBeInTheDocument()
+  })
+
+  it('a failed read shows fixed wording, not the server’s detail', async () => {
+    fetchResolving(json({ detail: 'Message from the server.' }, 502))
+    render(<Capture />)
+    chooseAndRead()
+    await titled(COULDNT_READ)
+    expect(screen.queryByText('Message from the server.')).not.toBeInTheDocument()
+  })
+
+  it('a network error reaches read failed', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
     render(<Capture />)
     chooseAndRead()
-    expect(await placeholder('failed')).toBeInTheDocument()
+    expect(await titled(COULDNT_READ)).toBeInTheDocument()
   })
 
-  it('a second failure in a row, after a retake, reaches downtime', async () => {
+  it('a second failure in a row, after a retake, reaches downtime, which offers no Try again', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ detail: 'x' }, 502)))
     render(<Capture />)
     chooseAndRead()
-    await placeholder('failed')
-    fireEvent.click(screen.getByRole('button', { name: 'Upload again' }))
+    await titled(COULDNT_READ)
+    fireEvent.click(screen.getByRole('button', { name: 'Retake' }))
     chooseAndRead()
-    expect(await placeholder('downtime')).toBeInTheDocument()
+    expect(await titled(/type this one in/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+  })
+})
+
+describe('after a failed read', () => {
+  it('Try again sends the same File again, as a new request', async () => {
+    const fake = vi
+      .fn()
+      .mockResolvedValueOnce(json({ detail: 'x' }, 502))
+      .mockResolvedValueOnce(json({ id: ID, value_shown: VALUE }, 200))
+    vi.stubGlobal('fetch', fake)
+    const file = photo()
+    render(<Capture />)
+    chooseAndRead(file)
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+
+    expect(await placeholder('read')).toBeInTheDocument()
+    expect(fake).toHaveBeenCalledTimes(2)
+    const sent = fake.mock.calls.map(([, init]) => (init.body as FormData).get('art_photo'))
+    expect(sent[0]).toBe(file)
+    expect(sent[1]).toBe(file)
+  })
+
+  it('Retake goes back to the camera', async () => {
+    fetchResolving(json({ detail: 'x' }, 502))
+    render(<Capture />)
+    chooseAndRead()
+    fireEvent.click(await screen.findByRole('button', { name: 'Retake' }))
+    expect(screen.getByLabelText(/open camera/i)).toBeInTheDocument()
+  })
+
+  it('Take a new photo, from unsupported, goes back to the camera', async () => {
+    fetchResolving(json({ detail: 'x' }, 400))
+    render(<Capture />)
+    chooseAndRead()
+    fireEvent.click(await screen.findByRole('button', { name: 'Take a new photo' }))
+    expect(screen.getByLabelText(/open camera/i)).toBeInTheDocument()
   })
 })
 
@@ -161,7 +223,7 @@ describe('the 2-minute limit', () => {
     expect(UPLOAD_TIMEOUT_MS).toBe(120_000)
   })
 
-  it('aborts at 120,000 ms, not before, and shows timed out', async () => {
+  it('aborts at 120,000 ms, not before, and the timed-out screen offers Retake and Try again', async () => {
     vi.useFakeTimers()
     const request = fetchPending()
     render(<Capture />)
@@ -173,7 +235,10 @@ describe('the 2-minute limit', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(1))
     expect(request.signal().aborted).toBe(true)
-    expect(screen.getByText('timedOut', { selector: 'p' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: COULDNT_READ })).toBeInTheDocument()
+    expect(screen.getByText(TIMED_OUT)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Retake' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
   })
 
   it('a response before the limit clears both timers, so nothing fires later', async () => {

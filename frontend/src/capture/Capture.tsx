@@ -1,11 +1,13 @@
 import { useReducer } from "react"
-import { Button } from "./screens/Button"
 import { PhotoStep } from "./screens/PhotoStep"
+import { MessageStep } from "./screens/MessageStep"
 import { captureReducer, initialCapture } from "./state"
 import { READ_SLOW_MS, UPLOAD_TIMEOUT_MS, uploadPhoto } from "./api/upload"
 
 export function Capture() {
     const [model, dispatch] = useReducer(captureReducer, initialCapture)
+    // until ConfirmStep: Post to Sheet
+    const startPost = () => {}
 
     // Read label (from preview) and Try again (from failed or timed out).
     const startRead = async (action: { type: "submitted" } | { type: "tryAgain" }) => {
@@ -40,10 +42,10 @@ export function Capture() {
                     onRead={() => startRead({ type: "submitted" })}
                 />
             )
-        // Placeholders until ConfirmStep and MessageScreen: the status name, and a way back.
         case "read":
         case "editing":
         case "confirming":
+            return <p>{model.state.status}</p>   // until ConfirmStep
         case "empty":
         case "timedOut":
         case "failed":
@@ -54,12 +56,13 @@ export function Capture() {
         case "posting":
         case "signedOut":
             return (
-                <div className="flex flex-col gap-5">
-                    <p>{model.state.status}</p>
-                    <Button type="button" onClick={() => dispatch({ type: "reset" })}>
-                        Upload again
-                    </Button>
-                </div>
+                <MessageStep
+                    state={model.state}
+                    onReset={() => dispatch({ type: "reset" })}
+                    onTryAgain={() => startRead({ type: "tryAgain" })}
+                    onPost={startPost}
+                    onReload={() => window.location.reload()}
+                />
             )
         default: {
             const unhandled: never = model.state
