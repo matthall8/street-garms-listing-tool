@@ -5,7 +5,11 @@
 !labels
 !pyproject.toml
 !uv.lock
+!frontend
 
-# These come after the allow lines because the last match wins.
+# These come after the allow lines because the last match wins. A local
+# build's node_modules holds macOS native binaries; the Node stage builds dist.
+frontend/node_modules
+frontend/dist
 **/__pycache__
 **/.DS_Store

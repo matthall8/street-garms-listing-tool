@@ -17,9 +17,14 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# What the image needs. Letting more in (the frontend build, say) means
-# changing this set in the same PR, so a reviewer sees what was added.
-ALLOWED = {"app", "labels", "pyproject.toml", "uv.lock"}
+# What the build needs. Letting more in means changing this set in the same
+# PR, so a reviewer sees what was added. frontend is the Node stage's input:
+# only its dist reaches the image, and `.dockerignore` excludes its
+# node_modules and dist again (TestDockerignore).
+ALLOWED = {"app", "labels", "pyproject.toml", "uv.lock", "frontend"}
+
+# Excluded again after `!frontend`: a local build's own output and packages.
+FRONTEND_EXCLUDED = {"frontend/node_modules", "frontend/dist"}
 
 
 def _clean(path: str) -> str:
@@ -87,6 +92,13 @@ class TestDockerignore:
         allowed = {_clean(rule[1:]) for rule in self.rules if rule.startswith("!")}
         assert allowed == ALLOWED
 
+    def test_excludes_the_frontend_build_and_packages_after_allowing_frontend(self):
+        """The last match wins, so an exclusion before `!frontend` does nothing."""
+        cleaned = [_clean(rule) for rule in self.rules]
+        allowed_at = cleaned.index("!frontend")
+        after = set(cleaned[allowed_at + 1 :])
+        assert FRONTEND_EXCLUDED <= after
+
 
 class TestDockerfile:
     text = (ROOT / "Dockerfile").read_text()
@@ -96,6 +108,15 @@ class TestDockerfile:
 
     def test_never_copies_the_whole_context(self):
         assert _broad_copies(self.text) == []
+
+    def test_node_version_is_the_nvmrc_version(self):
+        """One source for the Node version: frontend/.nvmrc, which CI's
+        frontend job and `nvm use` read too."""
+        nvmrc = (ROOT / "frontend" / ".nvmrc").read_text().strip().removeprefix("v")
+        images = [args.split()[0] for keyword, args in _instructions(self.text) if keyword == "FROM"]
+        node_tags = [image.partition(":")[2] for image in images if image.startswith("node:")]
+        assert len(node_tags) == 1, f"expected one node: stage, found {images}"
+        assert node_tags[0].split("-")[0] == nvmrc
 
 
 class TestBroadCopyCheck:
