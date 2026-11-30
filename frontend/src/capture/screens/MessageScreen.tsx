@@ -62,19 +62,10 @@ export function MessageScreen({ tone, badge, icon, heading, body, children, prim
                     <Button
                         type="button"
                         onClick={primaryAction.onClick}
-                        disabled={primaryAction.busy || primaryAction.disabled}
+                        busy={primaryAction.busy}
+                        disabled={primaryAction.disabled}
                     >
-                        {primaryAction.busy ? (
-                            <span className="flex items-center justify-center gap-3">
-                                <span
-                                    className="size-5 animate-spin rounded-full border-2 border-white/40 border-t-white"
-                                    aria-hidden="true"
-                                />
-                                {primaryAction.label}
-                            </span>
-                        ) : (
-                            primaryAction.label
-                        )}
+                        {primaryAction.label}
                     </Button>
                 </div>
             </div>

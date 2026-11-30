@@ -15,6 +15,18 @@ describe('Button', () => {
     expect(button).not.toHaveClass('bg-brand-green')
   })
 
+  it('busy shows a spinner before the label and disables it', () => {
+    render(<Button type="button" busy>Saving…</Button>)
+    const button = screen.getByRole('button', { name: 'Saving…' })
+    expect(button).toBeDisabled()
+    expect(button.querySelector('.animate-spin')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('not busy, shows no spinner', () => {
+    render(<Button type="button">Go</Button>)
+    expect(screen.getByRole('button', { name: 'Go' }).querySelector('.animate-spin')).toBeNull()
+  })
+
   it('passes behaviour through: type and disabled', () => {
     render(<Button type="submit" disabled>Send</Button>)
     const button = screen.getByRole('button', { name: 'Send' })

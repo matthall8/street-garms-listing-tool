@@ -14,12 +14,11 @@ type PhotoStepProps = {
 export function PhotoStep({ state, onPhotoAttached, onRetake, onRead }: PhotoStepProps) {
     const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
         const file = event.currentTarget.files?.[0]
-        // A cancelled picker can give an empty File: stay on idle.
         if (file && file.size > 0) {
             onPhotoAttached(file)
         }
     }
-
+    
     return (
         <div className="flex flex-col gap-5">
             <h2 className="font-display text-5xl font-semibold uppercase leading-[0.85]">Photograph the label</h2>
@@ -78,11 +77,8 @@ export function PhotoStep({ state, onPhotoAttached, onRetake, onRead }: PhotoSte
                             "Reading the ART number…"
                         )}
                     </p>
-                    <Button type="button" disabled>
-                        <span className="flex items-center justify-center gap-3">
-                            <span className="size-5 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" />
-                            Reading…
-                        </span>
+                    <Button type="button" busy>
+                        Reading…
                     </Button>
                 </>
             )}

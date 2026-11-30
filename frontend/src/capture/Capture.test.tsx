@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Capture } from './Capture'
+import { CONFIRM_TIMEOUT_MS } from './api/confirm'
+import { FALLBACK_MESSAGE } from './api/requests'
 import { READ_SLOW_MS, UPLOAD_TIMEOUT_MS } from './api/upload'
 
 // Invented values, made at runtime: no code-shaped literals in tracked files.
@@ -19,8 +21,8 @@ const chooseAndRead = (file = photo()) => {
   choose(file)
   read()
 }
-// The confirm screens are a placeholder showing the status name until ConfirmStep.
-const placeholder = (status: string) => screen.findByText(status, { selector: 'p' })
+// The confirm screen, showing the value the read returned.
+const confirmScreen = () => screen.findByRole('button', { name: 'Confirm' })
 // A message screen, found by its heading.
 const titled = (name: RegExp) => screen.findByRole('heading', { level: 2, name })
 const COULDNT_READ = /couldn.t read it/i
@@ -110,7 +112,7 @@ describe('Read label', () => {
     const file = photo()
     render(<Capture />)
     chooseAndRead(file)
-    await placeholder('read')
+    await confirmScreen()
     expect(((fake.mock.calls[0][1] as RequestInit).body as FormData).get('art_photo')).toBe(file)
   })
 
@@ -128,7 +130,7 @@ describe('the read comes back', () => {
     fetchResolving(json({ id: ID, value_shown: VALUE }, 200))
     render(<Capture />)
     chooseAndRead()
-    expect(await placeholder('read')).toBeInTheDocument()
+    expect(await confirmScreen()).toBeInTheDocument()
   })
 
   it.each([
@@ -194,7 +196,7 @@ describe('after a failed read', () => {
     chooseAndRead(file)
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
 
-    expect(await placeholder('read')).toBeInTheDocument()
+    expect(await confirmScreen()).toBeInTheDocument()
     expect(fake).toHaveBeenCalledTimes(2)
     const sent = fake.mock.calls.map(([, init]) => (init.body as FormData).get('art_photo'))
     expect(sent[0]).toBe(file)
@@ -252,12 +254,12 @@ describe('the 2-minute limit', () => {
       request.respond(json({ id: ID, value_shown: VALUE }, 200))
       await vi.advanceTimersByTimeAsync(0)
     })
-    expect(screen.getByText('read', { selector: 'p' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeInTheDocument()
     expect(vi.getTimerCount()).toBe(0)
 
     await act(() => vi.advanceTimersByTimeAsync(UPLOAD_TIMEOUT_MS))
     expect(request.signal().aborted).toBe(false)
-    expect(screen.getByText('read', { selector: 'p' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeInTheDocument()
   })
 })
 
@@ -279,5 +281,208 @@ describe('the slow line', () => {
     expect(screen.getByRole('status')).toHaveTextContent(SLOW)
     expect(request.signal().aborted).toBe(false)
     expect(screen.getByRole('button', { name: 'Reading…' })).toBeDisabled()
+  })
+})
+
+// A fetch that answers each request in turn with the next response.
+const fetchInTurn = (...responses: Response[]) => {
+  const fake = vi.fn()
+  for (const response of responses) fake.mockResolvedValueOnce(response)
+  vi.stubGlobal('fetch', fake)
+  return fake
+}
+const READ = () => json({ id: ID, value_shown: VALUE }, 200)
+const sheet = (outcome: 'sent' | 'failed' | 'unknown') => json({ sheet: outcome }, 200)
+// The request the test made, as the component sent it.
+const request = (fake: ReturnType<typeof vi.fn>, n: number) => {
+  const [url, init] = fake.mock.calls[n] as [string, RequestInit]
+  return { url, init, body: init.body === undefined ? undefined : JSON.parse(init.body as string) }
+}
+const readThenConfirmScreen = async () => {
+  render(<Capture />)
+  chooseAndRead()
+  await confirmScreen()
+}
+const confirm = () => fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+
+describe('the confirm screen', () => {
+  it('shows the value the read returned', async () => {
+    fetchInTurn(READ())
+    await readThenConfirmScreen()
+    expect(screen.getByText(VALUE)).toBeInTheDocument()
+  })
+
+  it('Retake goes back to the camera and sends nothing more', async () => {
+    const fake = fetchInTurn(READ())
+    await readThenConfirmScreen()
+    fireEvent.click(screen.getByRole('button', { name: 'Retake' }))
+    expect(screen.getByLabelText(/open camera/i)).toBeInTheDocument()
+    expect(fake).toHaveBeenCalledOnce()
+  })
+})
+
+describe('Confirm', () => {
+  it('unedited, sends the value shown to this item’s confirm route, and sent reaches saved', async () => {
+    const fake = fetchInTurn(READ(), sheet('sent'))
+    await readThenConfirmScreen()
+    confirm()
+    expect(await screen.findByRole('heading', { level: 2, name: /in the sheet/i })).toBeInTheDocument()
+    const sent = request(fake, 1)
+    expect(sent.url).toBe(`/items/${ID}/confirm`)
+    expect(sent.init.method).toBe('POST')
+    expect(sent.body).toStrictEqual({ final_value: VALUE })
+  })
+
+  it('edited, sends exactly what was typed, and saved quotes it', async () => {
+    const typed = '  not-a-real-edit '
+    const fake = fetchInTurn(READ(), sheet('sent'))
+    await readThenConfirmScreen()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'ART number' }), { target: { value: typed } })
+    confirm()
+    await screen.findByRole('heading', { level: 2, name: /in the sheet/i })
+    expect(request(fake, 1).body).toStrictEqual({ final_value: typed })
+    expect(screen.getByText(typed.trim(), { exact: false })).toBeInTheDocument()
+  })
+
+  it('Reset puts the value shown back, and that is what is sent', async () => {
+    const fake = fetchInTurn(READ(), sheet('sent'))
+    await readThenConfirmScreen()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'ART number' }), { target: { value: 'something else' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(screen.getByRole('textbox', { name: 'ART number' })).toHaveValue(VALUE)
+    confirm()
+    await screen.findByRole('heading', { level: 2, name: /in the sheet/i })
+    expect(request(fake, 1).body).toStrictEqual({ final_value: VALUE })
+  })
+
+  it('while saving, a second tap sends no second request', async () => {
+    const fake = vi.fn().mockResolvedValueOnce(READ()).mockReturnValueOnce(new Promise(() => {}))
+    vi.stubGlobal('fetch', fake)
+    await readThenConfirmScreen()
+    confirm()
+    const saving = screen.getByRole('button', { name: 'Saving…' })
+    expect(saving).toBeDisabled()
+    fireEvent.click(saving)
+    expect(fake).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['failed', 'unknown'] as const)('%s reaches check the Sheet, quoting the value', async (outcome) => {
+    fetchInTurn(READ(), sheet(outcome))
+    await readThenConfirmScreen()
+    confirm()
+    expect(await screen.findByRole('heading', { level: 2, name: /check the sheet/i })).toBeInTheDocument()
+    expect(screen.getByText(VALUE).closest('p')).toHaveTextContent(`Look for ${VALUE}.`)
+  })
+
+  it("a 400 stays, with the server's message inline and Confirm enabled again", async () => {
+    const fake = fetchInTurn(READ(), json({ detail: 'Enter the ART number.' }, 400), sheet('sent'))
+    await readThenConfirmScreen()
+    confirm()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter the ART number.')
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
+    confirm()
+    await screen.findByRole('heading', { level: 2, name: /in the sheet/i })
+    expect(fake).toHaveBeenCalledTimes(3)
+  })
+
+  it('a 409 leaves only Next label, which goes back to the camera', async () => {
+    fetchInTurn(READ(), json({ detail: 'Already confirmed.' }, 409))
+    await readThenConfirmScreen()
+    confirm()
+    fireEvent.click(await screen.findByRole('button', { name: 'Next label' }))
+    expect(screen.getByLabelText(/open camera/i)).toBeInTheDocument()
+  })
+})
+
+describe('the 30-second confirm limit', () => {
+  it('is 30,000 ms', () => {
+    expect(CONFIRM_TIMEOUT_MS).toBe(30_000)
+  })
+
+  it('aborts at 30,000 ms, not before, then shows the fallback inline with Confirm enabled', async () => {
+    vi.useFakeTimers()
+    const read = vi.fn().mockResolvedValueOnce(READ())
+    let confirmSignal: AbortSignal | undefined
+    read.mockImplementationOnce(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          confirmSignal = init.signal ?? undefined
+          init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+        }),
+    )
+    vi.stubGlobal('fetch', read)
+    render(<Capture />)
+    chooseAndRead()
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    confirm()
+
+    await act(() => vi.advanceTimersByTimeAsync(CONFIRM_TIMEOUT_MS - 1))
+    expect(confirmSignal?.aborted).toBe(false)
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    expect(confirmSignal?.aborted).toBe(true)
+    expect(screen.getByRole('alert')).toHaveTextContent(FALLBACK_MESSAGE)
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('Post to Sheet', () => {
+  const toCheckTheSheet = async (...after: Response[]) => {
+    const fake = fetchInTurn(READ(), sheet('failed'), ...after)
+    await readThenConfirmScreen()
+    confirm()
+    await screen.findByRole('heading', { level: 2, name: /check the sheet/i })
+    return fake
+  }
+  const post = () => fireEvent.click(screen.getByRole('button', { name: 'Post to Sheet' }))
+
+  it("posts to this item's route with no body, and sent reaches saved", async () => {
+    const fake = await toCheckTheSheet(sheet('sent'))
+    post()
+    expect(await screen.findByRole('heading', { level: 2, name: /in the sheet/i })).toBeInTheDocument()
+    const sent = request(fake, 2)
+    expect(sent.url).toBe(`/items/${ID}/post-to-sheet`)
+    expect(sent.init.method).toBe('POST')
+    expect(sent.body).toBeUndefined()
+  })
+
+  it("failed stays on check the Sheet, with the “couldn't confirm it either” line", async () => {
+    await toCheckTheSheet(sheet('failed'))
+    post()
+    expect(await screen.findByText("Post to Sheet couldn't confirm it either.")).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Post to Sheet' })).toBeEnabled()
+  })
+
+  it("an error stays on check the Sheet, with the server's message as the line", async () => {
+    await toCheckTheSheet(json({ detail: 'The final value couldn’t be loaded.' }, 502))
+    post()
+    expect(await screen.findByText('The final value couldn’t be loaded.')).toBeInTheDocument()
+  })
+
+  it('while posting, both buttons are disabled and a second tap sends nothing', async () => {
+    const fake = vi
+      .fn()
+      .mockResolvedValueOnce(READ())
+      .mockResolvedValueOnce(sheet('failed'))
+      .mockReturnValueOnce(new Promise(() => {}))
+    vi.stubGlobal('fetch', fake)
+    await readThenConfirmScreen()
+    confirm()
+    await screen.findByRole('heading', { level: 2, name: /check the sheet/i })
+    post()
+    expect(screen.getByRole('button', { name: 'Posting…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Next label' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Posting…' }))
+    expect(fake).toHaveBeenCalledTimes(3)
+  })
+
+  it('Next label goes back to the camera', async () => {
+    await toCheckTheSheet()
+    fireEvent.click(screen.getByRole('button', { name: 'Next label' }))
+    expect(screen.getByLabelText(/open camera/i)).toBeInTheDocument()
   })
 })
