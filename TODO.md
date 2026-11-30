@@ -27,14 +27,6 @@ repeats the gate check: fingerprints, `labels/` unchanged, and the
 `pydantic-ai` and `anthropic` locks (ADR-0007, *Scope and storage*,
 Config; BASELINES.md, *Held-out test set*).
 
-- **mvp-confirm**: the confirm-or-edit screen, upload again, the
-  empty-read screen (ADR-0007, *Scope and storage*), the failed-read
-  screen (ADR-0008, D5), Post to Sheet (D7), its button disabled while
-  its request is in flight, one screen for both `failed` and `unknown`
-  (*Amendments*, 2026-11-19), and D2's test that a read past the limit
-  offers upload again
-- **upright-guidance**: capture guidance in the web UI: the photo must
-  be upright (ADR-0002). With **mvp-confirm**
 - **mvp-cutover**: deletes the Jinja form, `GET /` and `POST /`
   (`app/templates/`, `app/static/style.css`), the `jinja2` pin and the
   HTML route tests: `result.html` branches on `needs_review`, which
@@ -43,7 +35,7 @@ Config; BASELINES.md, *Held-out test set*).
   allowlist and `ALLOWED` in `tests/test_docker_image.py`, and the CI
   `docker` job's checks of `GET /` and `style.css` move to routes that
   remain. Then add the ADR-0009, D1 people to the IAP policy
-  (`IAP_MEMBERS`, `deploy/README.md`). After **mvp-confirm**
+  (`IAP_MEMBERS`, `deploy/README.md`)
 - **observability**: minimal: one allowlisted record per read, only what
   ADR-0009, D3 allows: status, commit, prompt fingerprint, model,
   latency, request count and token usage per call, input size,
@@ -57,7 +49,7 @@ Config; BASELINES.md, *Held-out test set*).
 - **staff-instructions**: what the staff member does for upright photos,
   empty and failed reads, the hand log and the downtime log, a wrong
   confirm and a failed Sheet write (ADR-0008, D7), and who may upload
-  (ADR-0007, *Stages*). Wording follows **mvp-confirm**'s screens; a
+  (ADR-0007, *Stages*). Wording follows the frontend's screens; a
   change during the trial restarts the count (ADR-0007, *Stop Rule*).
   Before **founder-review**
 - **backup-restore**: restore one backup before the team trial
@@ -454,12 +446,8 @@ sort them into a section.
   a log search for one misses the other. Use one spelling. With
   **observability**
 - **d10-router-wording**: ADR-0008, D10's "no router … until a second
-  screen exists" will be triggered literally by **mvp-confirm**'s
+  screen exists" is triggered literally by the capture flow's
   screens; the intent was pages, not states of one flow (an inference).
   A clarifying line in ADR-0008, on a docs branch
-- **iap-expiry-failed**: an expired IAP session probably reaches the
-  frontend as a network error (the sign-in redirect is cross-origin;
-  unverified), so it lands in the failed state. Verify it, and word that
-  screen for it. With **mvp-confirm**
 - **prettier**: add Prettier to `frontend/` on its own branch, with its
   format check beside lint in CI
