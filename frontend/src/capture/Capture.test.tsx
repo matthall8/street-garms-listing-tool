@@ -486,3 +486,88 @@ describe('Post to Sheet', () => {
     expect(screen.getByLabelText(/open camera/i)).toBeInTheDocument()
   })
 })
+
+// A fetch that answers the given responses at once, then keeps the next
+// request pending until the test responds, rejecting only when its signal aborts.
+const fetchThenPending = (...ready: Response[]) => {
+  let respond: (response: Response) => void = () => {}
+  let signal: AbortSignal | undefined
+  const fake = vi.fn()
+  for (const response of ready) fake.mockResolvedValueOnce(response)
+  fake.mockImplementationOnce(
+    (_url: string, init: RequestInit) =>
+      new Promise<Response>((resolve, reject) => {
+        respond = resolve
+        signal = init.signal ?? undefined
+        init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      }),
+  )
+  vi.stubGlobal('fetch', fake)
+  return { fake, respond: (response: Response) => respond(response), signal: () => signal }
+}
+const settle = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms))
+const titledNow = (name: RegExp) => screen.getByRole('heading', { level: 2, name })
+
+describe('an answer before the 30-second limit', () => {
+  it('to a confirm, clears its timer, so nothing aborts later', async () => {
+    vi.useFakeTimers()
+    const request = fetchThenPending(READ())
+    render(<Capture />)
+    chooseAndRead()
+    await settle()
+    confirm()
+    await settle(10_000)
+    expect(vi.getTimerCount()).toBe(1)
+
+    request.respond(sheet('sent'))
+    await settle()
+    expect(titledNow(/in the sheet/i)).toBeInTheDocument()
+    expect(vi.getTimerCount()).toBe(0)
+    await settle(CONFIRM_TIMEOUT_MS)
+    expect(request.signal()?.aborted).toBe(false)
+  })
+
+  it('to a Post to Sheet, clears its timer, so nothing aborts later', async () => {
+    vi.useFakeTimers()
+    const request = fetchThenPending(READ(), sheet('failed'))
+    render(<Capture />)
+    chooseAndRead()
+    await settle()
+    confirm()
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: 'Post to Sheet' }))
+    await settle(10_000)
+    expect(vi.getTimerCount()).toBe(1)
+
+    request.respond(sheet('sent'))
+    await settle()
+    expect(titledNow(/in the sheet/i)).toBeInTheDocument()
+    expect(vi.getTimerCount()).toBe(0)
+    await settle(CONFIRM_TIMEOUT_MS)
+    expect(request.signal()?.aborted).toBe(false)
+  })
+})
+
+describe('the 30-second Post to Sheet limit', () => {
+  it('aborts at 30,000 ms, not before, then shows the fallback line with both buttons enabled again', async () => {
+    vi.useFakeTimers()
+    const request = fetchThenPending(READ(), sheet('failed'))
+    render(<Capture />)
+    chooseAndRead()
+    await settle()
+    confirm()
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: 'Post to Sheet' }))
+
+    await settle(CONFIRM_TIMEOUT_MS - 1)
+    expect(request.signal()?.aborted).toBe(false)
+    expect(screen.getByRole('button', { name: 'Posting…' })).toBeDisabled()
+
+    await settle(1)
+    expect(request.signal()?.aborted).toBe(true)
+    expect(titledNow(/check the sheet/i)).toBeInTheDocument()
+    expect(screen.getByText(FALLBACK_MESSAGE)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Post to Sheet' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Next label' })).toBeEnabled()
+  })
+})

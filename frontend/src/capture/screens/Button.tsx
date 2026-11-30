@@ -22,7 +22,9 @@ export function Button({ variant = "primary", busy = false, disabled, children, 
             disabled={busy || disabled}
             className={
                 `w-full rounded-xl py-4 text-lg font-bold uppercase tracking-wide ${VARIANTS[variant]} ` +
-                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" +
+                // Disabled looks it, but a busy button stays solid beside its spinner.
+                (busy ? "" : " disabled:opacity-50")
             }
         >
             {busy ? (

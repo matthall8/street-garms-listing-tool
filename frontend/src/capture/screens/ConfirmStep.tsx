@@ -26,9 +26,11 @@ export function ConfirmStep({ state, onEdit, onConfirm, onDraftChange, onDraftRe
     const error = confirming ? null : state.error
     // A 409 (Next label) or a 404 (Retake) leaves one way out, and it's the only button.
     const oneWayOut = error !== null && error.then !== "stay"
-    // What the value box shows when it isn't being typed in: on confirming, the
-    // value being sent (the draft, or the value shown when there's none).
-    const shown = state.status === "confirming" ? (state.draft ?? state.value_shown) : state.value_shown
+    // Typing is possible only while editing and a confirm can still be sent.
+    const typing = state.status === "editing" && !oneWayOut
+    // What the value box shows when it isn't being typed in: the value being
+    // sent or last sent (the draft, or the value shown when there's none).
+    const shown = state.status === "read" ? state.value_shown : (state.draft ?? state.value_shown)
     const fromEditing = state.status === "editing" || (state.status === "confirming" && state.draft !== null)
 
     return (
@@ -69,12 +71,12 @@ export function ConfirmStep({ state, onEdit, onConfirm, onDraftChange, onDraftRe
                 <p id={LABEL_ID} className="text-sm font-bold uppercase tracking-widest text-neutral-400">
                     ART number
                 </p>
-                {state.status !== "editing" && (
+                {!typing && (
                     <p className={VALUE_BOX}>
                         {shown}
                     </p>
                 )}
-                {state.status === "editing" && (
+                {typing && (
                     // Sent exactly as typed: nothing on the phone may change it either.
                     <input
                         value={state.draft}
@@ -88,7 +90,7 @@ export function ConfirmStep({ state, onEdit, onConfirm, onDraftChange, onDraftRe
                         className={`${VALUE_BOX} ${FOCUS_RING}`}
                     />
                 )}
-                {state.status === "editing" && (
+                {typing && (
                     <p className="text-sm text-neutral-400">Type it exactly as printed after “Art.”</p>
                 )}
             </div>

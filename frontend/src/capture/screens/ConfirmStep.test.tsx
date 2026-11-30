@@ -166,6 +166,21 @@ describe('a refused confirm', () => {
     expect(onReset).toHaveBeenCalledOnce()
   })
 
+  it.each([NEXT_LABEL, RETAKE])(
+    'from editing, after a refusal with one way out ($then), shows the draft read-only: nothing more can be sent',
+    (error) => {
+      renderStep(editing(DRAFT, error))
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+      expect(screen.getByText(DRAFT)).toBeInTheDocument()
+      expect(screen.queryByText(/Type it exactly as printed/)).not.toBeInTheDocument()
+    },
+  )
+
+  it('from editing, after a refusal that stays, the input stays editable', () => {
+    renderStep(editing(DRAFT, STAY))
+    expect(input()).toHaveValue(DRAFT)
+  })
+
   it('with no error, shows no alert', () => {
     renderStep(read())
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()

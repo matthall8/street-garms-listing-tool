@@ -22,6 +22,17 @@ describe('Button', () => {
     expect(button.querySelector('.animate-spin')).toHaveAttribute('aria-hidden', 'true')
   })
 
+  it('disabled, looks disabled; busy, stays solid', () => {
+    render(
+      <>
+        <Button type="button" disabled>Next label</Button>
+        <Button type="button" busy>Posting…</Button>
+      </>,
+    )
+    expect(screen.getByRole('button', { name: 'Next label' })).toHaveClass('disabled:opacity-50')
+    expect(screen.getByRole('button', { name: 'Posting…' })).not.toHaveClass('disabled:opacity-50')
+  })
+
   it('not busy, shows no spinner', () => {
     render(<Button type="button">Go</Button>)
     expect(screen.getByRole('button', { name: 'Go' }).querySelector('.animate-spin')).toBeNull()
