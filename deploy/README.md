@@ -126,7 +126,7 @@ A client generated from one service's settings and never set at the project
 level stays attached to that service only.
 
 `deploy.sh` grants IAP access to `IAP_MEMBERS` after it checks sign-in works:
-the developer only until **mvp-cutover** (`TODO.md`).
+the developer only until **staff-access** (`TODO.md`).
 
 Check: `gcloud iap settings get --project "$PROJECT_ID"` shows `oauthSettings`
 (don't paste its output anywhere), and `read-back.sh` passes its IAP checks.
@@ -368,58 +368,19 @@ bucket, and that on the project, the photo bucket and the secret the runtime
 account holds exactly its four roles and nothing else. Exits 1 if any check
 fails. Run it after every deploy.
 
-## Sheet hand check
+## When a confirm answers `failed`
 
-Once, before the founder review (ADR-0008, *Amendments*, 2026-11-19); its
-result is in ADR-0009, *Amendments*. It appends to the real Sheet's intake
-tab, so run it outside working hours, and delete the row straight after.
+The append to the Sheet failed or timed out. Check the intake tab anyway,
+since a timed-out append may have landed. The log has one line,
+`POST /items/{id}/confirm failed: step=sheets error=<class>`:
 
-1. Sign in to the service and open `/`. Choose a non-trial photo whose ART
-   number is readable in the form, but don't submit it. Sending it below
-   makes one read, one API call.
-2. In the browser's developer console:
+- `HTTPError`: a refusal from the Sheets API, most likely the Sheet's
+  sharing, the token's scope or the tab ID.
+- `KeyError` or `ValueError`: `SHEET_ID` or `SHEET_TAB_ID` missing or not a
+  number.
 
-   ```js
-   (async () => {
-     const f = document.querySelector("form");
-     const item = await (await fetch("/items", { method: "POST", body: new FormData(f) })).json();
-     if (!item.id || item.value_shown === null) { console.log("read failed or empty:", item.detail ?? "no ART number"); return; }
-     const value = prompt("An invented value starting with 0, never a real code");
-     const send = () =>
-       fetch(`/items/${item.id}/confirm`, {
-         method: "POST",
-         headers: { "Content-Type": "application/json" },
-         body: JSON.stringify({ final_value: value }),
-       }).then((r) => r.json());
-     console.log(await send()); // {sheet: "sent"}
-     console.log(await send()); // {sheet: "unknown"}
-   })();
-   ```
-
-   Wrapped in a function: the page's own script declares `form`, and a
-   top-level `const` in the console clashes with it.
-
-3. Expect `sent`, then `unknown`, and exactly one new row in the intake tab:
-   the value in column B with its leading zero, and column A empty. Delete
-   the row.
-
-Other answers:
-
-- `{sheet: "failed"}` first: check the tab anyway, since a timed-out append
-  may have landed. The log has one line, `POST /items/{id}/confirm failed:
-  step=sheets error=<class>`. `HTTPError` is a refusal from the Sheets API,
-  most likely the Sheet's sharing, the token's scope or the tab ID;
-  `KeyError` or `ValueError` is `SHEET_ID` or `SHEET_TAB_ID` missing or not
-  a number. If the token lacks the `spreadsheets` scope, stop and ask
-  before any key goes into Secret Manager.
-- `read failed or empty`: the read failed or found no ART number, and
-  nothing was confirmed. Choose another photo.
-- A sign-in page or an error instead of JSON: IAP refused the `fetch`. Don't
-  write a script around it; wait for **mvp-cutover**, which deploys the
-  frontend's screens.
-
-The item stays in Postgres, confirmed. It isn't counted, because it predates
-the team trial's start (TODO.md, **trial-count-start**).
+If the token lacks the `spreadsheets` scope, stop and ask before any key
+goes into Secret Manager.
 
 ## Running `gcloud` from a script
 
