@@ -122,7 +122,7 @@ uv sync                                             # needs uv; creates .venv fr
 cp .env.example .env                                # add ANTHROPIC_API_KEY
 git config core.hooksPath hooks                     # privacy hooks, once per clone
 .venv/bin/python main.py <label.jpg>                # CLI, prints JSON
-.venv/bin/uvicorn --factory app:create_app          # web upload form
+.venv/bin/uvicorn --factory app:create_app          # web: the API, and the frontend at / once built
 .venv/bin/python -m pytest                          # offline, no API key
 .venv/bin/ruff check .                              # lint, rules in pyproject.toml
 .venv/bin/pyright                                   # types, basic mode
@@ -158,7 +158,8 @@ Most serious first.
   label read correctly on all 3 reads
   ([evals/BASELINES.md](evals/BASELINES.md)).
 - **Operations.** There is no per-call cost tracking or eval spend cap.
-  The web form has no auth or rate limit.
+  The web app has no rate limit, and no auth of its own: the deployed
+  service is behind IAP.
 - **The CLI** shows a traceback on API failure.
 
 ## Deliberate choices and open questions

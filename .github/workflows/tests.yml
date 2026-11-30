@@ -79,8 +79,14 @@ jobs:
       - run: docker run --rm listing-tool:ci python -c "import psycopg, google.cloud.storage, google.cloud.sql.connector, google.auth.transport.requests"
       # A non-default PORT, as Cloud Run injects one. No key, no catalogue.
       - run: docker run -d --name app -e PORT=9090 -p 9090:9090 listing-tool:ci
-      # Starting proves no file the app needs is missing from the image.
+      # Starting proves no file the app needs is missing from the image, and /
+      # answering proves index.html is in it: without frontend/dist, / is a 404.
       - run: curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-all-errors --max-time 5 -o /dev/null http://localhost:9090/
-      - run: curl --fail --silent --show-error --max-time 5 -o /dev/null http://localhost:9090/static/style.css
+      # One built asset, named by the index.html served: the names are hashed.
+      - run: |
+          asset=$(curl --fail --silent --show-error --max-time 5 http://localhost:9090/ | grep -o '/assets/[^"]*' | head -n 1)
+          test -n "$asset"
+          echo "$asset"
+          curl --fail --silent --show-error --max-time 5 -o /dev/null "http://localhost:9090$asset"
       - run: docker logs app
         if: ${{ failure() }}

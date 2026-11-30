@@ -1,22 +1,18 @@
-"""Capture label photos, run the pipeline, show the result.
+"""The JSON API: read a label photo, confirm the value, send it to the Sheet.
 
 Routes are plain `def`: the read uses run_sync, which can't run inside an
 `async def` route (ADR-0008, D4).
 """
 
-import base64
 import logging
 import os
-from dataclasses import asdict
 from datetime import UTC, datetime
 from io import BytesIO
-from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse
-from fastapi.templating import Jinja2Templates
+from fastapi.responses import JSONResponse
 from PIL import Image
 from pydantic import BaseModel, ConfigDict
 
@@ -77,12 +73,10 @@ class ErrorBody(BaseModel):
 
 
 logger = logging.getLogger(__name__)
-# "4XX" also drops FastAPI's 422 from the schema: the handler below answers
-# 400 (fastapi/openapi/utils.py adds a 422 only when a route has none of
-# "422", "4XX" or "default"). GET / and POST / answer HTML, not this body,
-# until mvp-cutover deletes them.
+# Every route's 4xx answer is this body. "4XX" also drops FastAPI's 422 from
+# the schema: the handler below answers 400 (fastapi/openapi/utils.py adds a
+# 422 only when a route has none of "422", "4XX" or "default").
 router = APIRouter(responses={"4XX": {"model": ErrorBody}})
-templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
 
 class UploadTooLarge(Exception):
@@ -139,46 +133,6 @@ def _read(f: UploadFile | None):
     data = f.file.read()
     _check_image(data, media_type)
     return (data, media_type), f.filename
-
-
-def _form_error(request: Request, message: str, status_code: int):
-    return templates.TemplateResponse(
-        request, "index.html", {"error": message}, status_code=status_code
-    )
-
-
-@router.get("/", response_class=HTMLResponse)
-def index(request: Request):
-    return templates.TemplateResponse(request, "index.html")
-
-
-@router.post("/", response_class=HTMLResponse)
-def capture(request: Request, art_photo: Annotated[UploadFile | None, File()] = None):
-    try:
-        art = _read(art_photo)
-    except (UnsupportedImageType, NotAnImage) as exc:
-        return _form_error(request, str(exc), 400)
-    except UploadTooLarge as exc:
-        return _form_error(request, str(exc), 413)
-
-    if art is None:
-        return _form_error(request, "Add a photo of the label showing the ART number.", 400)
-
-    (data, media_type), name = art
-    try:
-        extraction = extract_bytes(art=(data, media_type), source=name)
-    except Exception as exc:  # surface failures in the page, not the console
-        return _form_error(request, f"Extraction failed: {exc}", 502)
-
-    return templates.TemplateResponse(
-        request,
-        "result.html",
-        {
-            "extraction": extraction,
-            "fields": asdict(extraction),
-            "art_preview": f"data:{media_type};base64,{base64.b64encode(data).decode()}",
-        },
-    )
 
 
 class ItemCreated(BaseModel):

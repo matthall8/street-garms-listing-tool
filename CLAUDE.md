@@ -52,10 +52,10 @@ These boundaries are enforced by `tests/test_boundaries.py::TestImportGraph`.
 | frontend lint | in `frontend/`: `npm run lint` |
 | frontend tests | in `frontend/`: `npm test` |
 | regenerate API types | after a route or model change: `.venv/bin/python tests/generate_openapi.py`, then in `frontend/`: `node scripts/generate-api-types.ts`; commit both outputs. The freshness tests in `tests/test_routes.py` and `frontend/scripts/` fail until both are regenerated |
-| CI | `.github/workflows/tests.yml`, on push/PR to main — Python: `uv sync --locked`, `ruff check`, `pyright` and `pytest -rs`, no catalogue, no key, with a `postgres:18.7` service and `TEST_DATABASE_URL` set, so the real-Postgres tests must run. Frontend: `npm ci`, build, type check, lint and tests, Node from `.nvmrc`. Docker: builds the image, checks the database, storage and Sheets clients import in it, starts it on a non-default `PORT` and checks `GET /` and `style.css` |
+| CI | `.github/workflows/tests.yml`, on push/PR to main — Python: `uv sync --locked`, `ruff check`, `pyright` and `pytest -rs`, no catalogue, no key, with a `postgres:18.7` service and `TEST_DATABASE_URL` set, so the real-Postgres tests must run. Frontend: `npm ci`, build, type check, lint and tests, Node from `.nvmrc`. Docker: builds the image, checks the database, storage and Sheets clients import in it, starts it on a non-default `PORT` and checks `GET /` and one built asset that `index.html` names |
 | CLI | `.venv/bin/python main.py <label.jpg>` |
-| web | `.venv/bin/uvicorn --factory app:create_app` |
-| image build | `docker build --platform linux/amd64 -t listing-tool:local .` — the Python side, for Cloud Run; `.dockerignore` lets in only what `tests/test_docker_image.py` allows, so no catalogue |
+| web | `.venv/bin/uvicorn --factory app:create_app` — the API, and at `/` the built frontend after `npm run build`; in development, `npm run dev` serves the frontend and proxies `/items` to it |
+| image build | `docker build --platform linux/amd64 -t listing-tool:local .` — for Cloud Run, the frontend built in a Node stage; `.dockerignore` lets in only what `tests/test_docker_image.py` allows, so no catalogue |
 | image run | `docker run --rm --platform linux/amd64 -p 8080:8080 listing-tool:local` — `-e PORT=<n>` with a matching `-p` to change the port; add `--env-file .env` for a real read (one API call) |
 | deploy | `deploy/deploy.sh` — from `main` only, on a clean tree; builds, pushes and deploys to Cloud Run behind IAP. Needs `deploy/config.env` (gitignored); procedure in `deploy/README.md` |
 | read-back | `deploy/read-back.sh` — read-only; checks the deployed service against `deploy/lib.sh`, run after every deploy |

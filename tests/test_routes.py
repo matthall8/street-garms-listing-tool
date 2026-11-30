@@ -1,4 +1,4 @@
-"""The FastAPI routes: uploads in, status codes and pages out.
+"""The FastAPI routes: uploads and confirms in, status codes and JSON out.
 
 Every test here runs offline. Two guards keep it that way:
 
@@ -23,14 +23,15 @@ import os
 import struct
 import zlib
 from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI, UploadFile
 from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
-from markupsafe import escape
 from PIL import Image
 
+import app as app_package
 from app import create_app, routes
 from app.errors import SERVER_ERROR
 from generate_openapi import SCHEMA_PATH, create_schema
@@ -40,13 +41,26 @@ from tests import synthetic as s
 
 
 @pytest.fixture
-def client(monkeypatch):
+def make_client(monkeypatch, tmp_path):
+    """A client for create_app() with the frontend build at `dist`. By default
+    a folder that doesn't exist, so a local build doesn't change what these
+    tests run against: CI's Python job has none."""
     monkeypatch.setattr("dotenv.load_dotenv", lambda *args, **kwargs: False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    app = create_app()
-    leaked = "ANTHROPIC_API_KEY" in os.environ
-    assert not leaked, "create_app() loaded .env despite the patch"
-    return TestClient(app)
+
+    def make(dist: Path = tmp_path / "no-build") -> TestClient:
+        monkeypatch.setattr(app_package, "FRONTEND_DIST", dist)
+        app = create_app()
+        leaked = "ANTHROPIC_API_KEY" in os.environ
+        assert not leaked, "create_app() loaded .env despite the patch"
+        return TestClient(app)
+
+    return make
+
+
+@pytest.fixture
+def client(make_client):
+    return make_client()
 
 
 @pytest.fixture(autouse=True)
@@ -105,106 +119,6 @@ def _image(fmt: str, size: tuple[int, int] = (4, 4), mode: str = "RGB", **option
 IMAGES = {"image/jpeg": _image("JPEG"), "image/png": _image("PNG"), "image/webp": _image("WEBP")}
 
 
-def _upload(filename: str, media_type: str) -> dict:
-    """A real image of the declared type; fake bytes for a type the checks
-    refuse before opening it."""
-    data = IMAGES.get(media_type.split(";")[0], b"x")
-    return {"art_photo": (filename, io.BytesIO(data), media_type)}
-
-
-def test_no_photo_is_a_400(client):
-    response = client.post("/")
-    assert response.status_code == 400
-    assert b"Add a photo of the label" in response.content
-
-
-def test_unsupported_file_type_is_a_400(client):
-    files = _upload("a.gif", "image/gif")
-    response = client.post("/", files=files)
-    assert response.status_code == 400
-    assert b"Unsupported image" in response.content
-
-
-@pytest.mark.parametrize("media_type", ["image/heic", "image/heif"])
-def test_heic_and_heif_are_rejected(client, extract_calls, media_type):
-    """The API doesn't take HEIC, so the form refuses it before any call."""
-    files = _upload("label." + media_type.split("/")[1], media_type)
-    response = client.post("/", files=files)
-    assert response.status_code == 400
-    assert b"Unsupported image" in response.content
-    assert extract_calls == []
-
-
-def test_bytes_that_are_not_an_image_are_a_400(client, extract_calls):
-    files = {"art_photo": ("label.jpg", io.BytesIO(b"x"), "image/jpeg")}
-    response = client.post("/", files=files)
-    assert response.status_code == 400
-    assert str(escape(routes.NOT_AN_IMAGE)).encode() in response.content
-    assert extract_calls == []
-
-
-def test_failed_extraction_is_a_502(client, monkeypatch):
-    monkeypatch.setattr(routes, "extract_bytes", failing_extract)
-    files = _upload("a.png", "image/png")
-    response = client.post("/", files=files)
-    assert response.status_code == 502
-    assert b"Extraction failed" in response.content
-    assert b"boom" in response.content
-
-
-@pytest.mark.parametrize("media_type", sorted(routes.ACCEPTED))
-def test_supported_type_reaches_the_pipeline(client, extract_calls, media_type):
-    filename = "label." + media_type.split("/")[1]
-    files = _upload(filename, media_type)
-    response = client.post("/", files=files)
-    assert response.status_code == 200
-    assert extract_calls == [
-        {"art": (IMAGES[media_type], media_type), "source": filename}
-    ]
-    assert b"Test Jacket" in response.content
-
-
-def test_a_stray_second_photo_is_ignored(client, extract_calls):
-    """The form has one upload box; a details_photo field from an old form or
-    a script never reaches the pipeline."""
-    files = _upload("a.png", "image/png")
-    files["details_photo"] = ("b.png", io.BytesIO(b"y"), "image/png")
-    response = client.post("/", files=files)
-    assert response.status_code == 200
-    assert extract_calls == [{"art": (IMAGES["image/png"], "image/png"), "source": "a.png"}]
-
-
-def test_a_second_photo_alone_is_a_400(client, extract_calls):
-    files = {"details_photo": ("b.png", io.BytesIO(b"y"), "image/png")}
-    response = client.post("/", files=files)
-    assert response.status_code == 400
-    assert b"Add a photo of the label" in response.content
-    assert extract_calls == []
-
-
-def test_empty_file_field_is_a_400(client, extract_calls):
-    """A browser sends the field with an empty filename when no file is chosen.
-    Built by hand because httpx leaves out an empty filename."""
-    body = (
-        b"--b\r\n"
-        b'Content-Disposition: form-data; name="art_photo"; filename=""\r\n'
-        b"Content-Type: application/octet-stream\r\n\r\n"
-        b"\r\n--b--\r\n"
-    )
-    response = client.post(
-        "/", content=body, headers={"Content-Type": "multipart/form-data; boundary=b"}
-    )
-    assert response.status_code == 400
-    assert b"Add a photo of the label" in response.content
-    assert extract_calls == []
-
-
-def test_parameters_on_the_content_type_are_ignored(client, extract_calls):
-    response = client.post("/", files=_upload("label.jpg", "image/jpeg; charset=binary"))
-    assert response.status_code == 200
-    assert extract_calls == [{"art": (IMAGES["image/jpeg"], "image/jpeg"), "source": "label.jpg"}]
-
-
 CAP = 7_500_000  # the API's 10,000,000 base64 bytes, as raw bytes
 
 
@@ -226,21 +140,6 @@ def _png_of(size: int) -> bytes:
     return body + _chunk(b"paDd", b"\0" * padding) + iend
 
 
-def test_upload_at_the_cap_reaches_the_pipeline(client, extract_calls):
-    photo = _png_of(CAP)
-    assert len(photo) == CAP
-    response = client.post("/", files={"art_photo": ("a.png", io.BytesIO(photo), "image/png")})
-    assert response.status_code == 200
-    assert extract_calls == [{"art": (photo, "image/png"), "source": "a.png"}]
-
-
-def test_upload_over_the_cap_is_a_413(client, extract_calls):
-    response = client.post("/", files=_upload_of(CAP + 1))
-    assert response.status_code == 413
-    assert b"too large" in response.content
-    assert extract_calls == []
-
-
 def test_upload_of_unknown_size_counts_as_too_large():
     assert routes._too_large(UploadFile(io.BytesIO(b"x"), filename="a.png", size=None))
 
@@ -260,6 +159,53 @@ def test_no_route_handler_is_a_coroutine_function(client):
     assert handlers, "found no routes, so this test checked nothing"
     async_paths = [h.path for h in handlers if inspect.iscoroutinefunction(h.endpoint)]
     assert async_paths == []
+
+
+# The built frontend, served at / by create_app() when frontend/dist exists.
+
+BUILT_INDEX = "<!doctype html><title>built</title>"
+
+
+@pytest.fixture
+def dist(tmp_path):
+    """A stand-in for `npm run build`'s output: index.html and a hashed asset."""
+    folder = tmp_path / "dist"
+    (folder / "assets").mkdir(parents=True)
+    (folder / "index.html").write_text(BUILT_INDEX)
+    (folder / "assets" / "index-a1b2c3.js").write_text("// built")
+    return folder
+
+
+def test_the_frontend_build_is_taken_from_the_package():
+    assert app_package.FRONTEND_DIST == Path(__file__).resolve().parent.parent / "frontend" / "dist"
+
+
+def test_with_a_build_the_root_serves_index_html_and_its_assets(make_client, dist):
+    client = make_client(dist)
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.text == BUILT_INDEX
+    assert client.get("/assets/index-a1b2c3.js").text == "// built"
+
+
+def test_with_a_build_the_api_routes_match_first(make_client, dist, extract_calls):
+    response = make_client(dist).post("/items")
+    assert response.status_code == 400
+    assert response.json() == {"detail": routes.NO_PHOTO}
+    assert extract_calls == []
+
+
+def test_with_a_build_a_wrong_method_on_an_api_path_is_a_404(make_client, dist):
+    """The mount fully matches any path, and Starlette prefers a full match to
+    a route that matches only the path, so this is the mount's 404, not a 405."""
+    assert make_client(dist).get("/items").status_code == 404
+
+
+def test_without_a_build_the_app_starts_and_the_root_is_a_404(make_client, tmp_path):
+    """Not check_dir=False, which would make every unmatched path a 500."""
+    client = make_client(tmp_path / "no-build")
+    assert client.get("/").status_code == 404
+    assert client.get("/assets/index-a1b2c3.js").status_code == 404
 
 
 # POST /items. The photo store and the database are faked through the names
@@ -385,6 +331,19 @@ def test_items_stores_the_revision(client, extract_calls, stored, monkeypatch, r
             {"art_photo": ("a.gif", io.BytesIO(b"x"), "image/gif")},
             400, routes.NOT_AN_IMAGE, id="wrong type",
         ),
+        # The API doesn't take HEIC, so it's refused before any call.
+        pytest.param(
+            {"art_photo": ("label", io.BytesIO(b"x"), "image/heic")},
+            400, routes.NOT_AN_IMAGE, id="heic",
+        ),
+        pytest.param(
+            {"art_photo": ("label", io.BytesIO(b"x"), "image/heif")},
+            400, routes.NOT_AN_IMAGE, id="heif",
+        ),
+        pytest.param(
+            {"details_photo": ("b.png", io.BytesIO(b"y"), "image/png")},
+            400, routes.NO_PHOTO, id="a second photo alone",
+        ),
         pytest.param(_upload_of(CAP + 1), 413, routes.TOO_LARGE, id="too large"),
     ],
 )
@@ -393,6 +352,52 @@ def test_items_rejected_upload_stores_nothing(client, extract_calls, stored, fil
     assert response.status_code == status
     assert response.json() == {"detail": detail}  # fixed: never the client's media type
     assert stored["photo"] == [] and extract_calls == [] and stored["insert"] == []
+
+
+def test_items_empty_file_field_is_a_400_and_stores_nothing(client, extract_calls, stored):
+    """A browser sends the field with an empty filename when no file is chosen.
+    Built by hand because httpx leaves out an empty filename."""
+    body = (
+        b"--b\r\n"
+        b'Content-Disposition: form-data; name="art_photo"; filename=""\r\n'
+        b"Content-Type: application/octet-stream\r\n\r\n"
+        b"\r\n--b--\r\n"
+    )
+    response = client.post(
+        "/items", content=body, headers={"Content-Type": "multipart/form-data; boundary=b"}
+    )
+    assert response.status_code == 400
+    assert response.json() == {"detail": routes.NO_PHOTO}
+    assert stored["photo"] == [] and extract_calls == [] and stored["insert"] == []
+
+
+@pytest.mark.parametrize("media_type", sorted(routes.ACCEPTED))
+def test_items_supported_type_reaches_the_store_and_the_read(
+    client, extract_calls, stored, media_type
+):
+    response = client.post("/items", files=_photo(media_type, IMAGES[media_type]))
+    assert response.status_code == 200
+    assert stored["photo"][0][1:] == (IMAGES[media_type], media_type)
+    assert extract_calls[0]["art"] == (IMAGES[media_type], media_type)
+
+
+def test_items_a_stray_second_photo_is_ignored(client, extract_calls, stored):
+    """The upload has one photo field; a details_photo field from an old form
+    or a script never reaches the store or the read."""
+    files = _photo()
+    files["details_photo"] = ("b.png", io.BytesIO(b"y"), "image/png")
+    response = client.post("/items", files=files)
+    assert response.status_code == 200
+    assert [call[1:] for call in stored["photo"]] == [(PHOTO, "image/jpeg")]
+    assert [call["art"] for call in extract_calls] == [(PHOTO, "image/jpeg")]
+
+
+def test_items_upload_at_the_cap_reaches_the_read(client, extract_calls, stored):
+    photo = _png_of(CAP)
+    assert len(photo) == CAP
+    response = client.post("/items", files=_photo("image/png", photo))
+    assert response.status_code == 200
+    assert extract_calls[0]["art"] == (photo, "image/png")
 
 
 def _broken_png() -> bytes:

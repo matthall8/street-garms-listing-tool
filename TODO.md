@@ -27,18 +27,12 @@ repeats the gate check: fingerprints, `labels/` unchanged, and the
 `pydantic-ai` and `anthropic` locks (ADR-0007, *Scope and storage*,
 Config; BASELINES.md, *Held-out test set*).
 
-- **mvp-cutover**: deletes the Jinja form, `GET /` and `POST /`
-  (`app/templates/`, `app/static/style.css`), the `jinja2` pin and the
-  HTML route tests: `result.html` branches on `needs_review`, which
-  ADR-0007 hides from staff. The frontend files join the Docker image
-  (ADR-0008, *Diagram*): its Node stage extends `.dockerignore`'s
-  allowlist and `ALLOWED` in `tests/test_docker_image.py`, and the CI
-  `docker` job's checks of `GET /` and `style.css` move to routes that
-  remain. Then add the ADR-0009, D1 people to the IAP policy
-  (`IAP_MEMBERS`, `deploy/README.md`). On the deployed service, check that
-  a real confirm through the UI answering `sent` reaches the saved screen
-  (not checked locally: Google blocks the Sheets scope for a local login),
-  and delete its row straight after
+- **staff-access**: in order: deploy; check that a real confirm through
+  the UI answers `sent` and reaches the saved screen (not checkable
+  locally: Google blocks the Sheets scope for a local login); delete its
+  row straight away; then add the ADR-0009, D1 people to `IAP_MEMBERS`
+  (`deploy/README.md`), so staff never reach a service nobody has
+  checked. After **config-env-privacy**
 - **observability**: minimal: one allowlisted record per read, only what
   ADR-0009, D3 allows: status, commit, prompt fingerprint, model,
   latency, request count and token usage per call, input size,
@@ -389,7 +383,7 @@ sort them into a section.
   **later-run-rule**, now both in *Before the first*, overlap
 - **config-env-privacy**: `hooks/check_private.py` loads
   `deploy/config.env`'s values, so other people's emails can't be
-  committed. Before **mvp-cutover** adds them to `IAP_MEMBERS`. A
+  committed. Before **staff-access** adds them to `IAP_MEMBERS`. A
   `hooks/` change, needs my sign-off
 - **ci-build-from-archive**: CI's `docker` job builds from the working
   directory, but `deploy/deploy.sh` builds from `git archive HEAD`, so CI
@@ -407,7 +401,7 @@ sort them into a section.
   the reviewer's step 4 all call, so the list of checks has one home;
   related to **open-pr-scripts**
 - **docker-local-checks**: whether the review runs the `docker` job
-  locally; revisit after **mvp-cutover** changes the job
+  locally, now that it builds the frontend too
 - **default-compute-editor**: the default compute service account holds
   project Editor, which reaches the photo bucket through its legacy
   project bindings (ADR-0009, D1). Review both in a separate branch
@@ -460,3 +454,9 @@ sort them into a section.
   out unchanged or edited
 - **prettier**: add Prettier to `frontend/` on its own branch, with its
   format check beside lint in CI
+- **index-html-no-cache**: after a deploy, a browser can serve a cached
+  `index.html` that names asset files the new revision no longer has.
+  Consider `Cache-Control: no-cache` on `index.html`
+- **node-stage-buildplatform**: `FROM --platform=$BUILDPLATFORM` for the
+  Dockerfile's Node stage, so a Mac build doesn't run Node under amd64
+  emulation; its output is static, so it's safe

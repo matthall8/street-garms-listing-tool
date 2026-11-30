@@ -1,3 +1,13 @@
+# Build the frontend. Only dist leaves this stage: production keeps no Node
+# runtime (ADR-0008, D10). Lint and tests run in CI's frontend job, not here.
+# The tag's version is frontend/.nvmrc's (tests/test_docker_image.py).
+FROM node:26.13.0-slim AS frontend
+WORKDIR /usr/local/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend ./
+RUN npm run build
+
 FROM python:3.13.18-slim
 WORKDIR /usr/local/app
 
@@ -7,9 +17,10 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev
 ENV PATH="/usr/local/app/.venv/bin:$PATH"
 
-# Copy in the source code
+# Copy in the source code, and the built frontend, which create_app() serves at /
 COPY app ./app
 COPY labels ./labels
+COPY --from=frontend /usr/local/frontend/dist ./frontend/dist
 EXPOSE 8080
 
 # Setup an app user so the container doesn't run as the root user
