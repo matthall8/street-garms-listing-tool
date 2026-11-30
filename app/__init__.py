@@ -1,10 +1,7 @@
 """FastAPI app factory for the label capture UI."""
 
-from pathlib import Path
-
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
-from fastapi.staticfiles import StaticFiles
 
 
 def create_app() -> FastAPI:
@@ -20,5 +17,4 @@ def create_app() -> FastAPI:
     app.include_router(router)
     app.add_exception_handler(RequestValidationError, invalid_request)
     app.add_middleware(LogUnhandledErrors)
-    app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"))
     return app

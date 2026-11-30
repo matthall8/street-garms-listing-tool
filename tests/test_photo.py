@@ -6,6 +6,7 @@ the bytes read_art would send.
 """
 
 import hashlib
+from contextlib import nullcontext
 from io import BytesIO
 from types import SimpleNamespace
 
@@ -15,7 +16,7 @@ from PIL import ExifTags, Image
 from pydantic_ai.usage import RunUsage
 
 import eval_transcription
-from app import create_app
+from app import create_app, routes
 from labels import pipeline, transcribe
 from labels.photo import upright
 from labels.schemas import ArtNumberReading
@@ -175,8 +176,13 @@ def test_cli_path_sends_upright(sent, tagged_file):
 
 
 def test_web_path_sends_upright(sent, monkeypatch):
+    """POST /items, with the photo store and the database stubbed; the read
+    runs for real up to the stubbed agent."""
     monkeypatch.setattr("dotenv.load_dotenv", lambda *args, **kwargs: False)
-    response = TestClient(create_app()).post("/", files={
+    monkeypatch.setattr(routes.photos, "store_photo", lambda *args, **kwargs: None)
+    monkeypatch.setattr(routes.db, "connect", lambda: nullcontext())
+    monkeypatch.setattr(routes.db, "insert_item", lambda *args, **kwargs: None)
+    response = TestClient(create_app()).post("/items", files={
         "art_photo": ("label.jpg", BytesIO(_encode("JPEG", orientation=6)), "image/jpeg"),
     })
     assert response.status_code == 200
