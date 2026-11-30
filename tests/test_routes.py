@@ -23,6 +23,7 @@ import os
 import struct
 import zlib
 from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI, UploadFile
@@ -30,6 +31,7 @@ from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 from PIL import Image
 
+import app as app_package
 from app import create_app, routes
 from app.errors import SERVER_ERROR
 from generate_openapi import SCHEMA_PATH, create_schema
@@ -39,13 +41,26 @@ from tests import synthetic as s
 
 
 @pytest.fixture
-def client(monkeypatch):
+def make_client(monkeypatch, tmp_path):
+    """A client for create_app() with the frontend build at `dist`. By default
+    a folder that doesn't exist, so a local build doesn't change what these
+    tests run against: CI's Python job has none."""
     monkeypatch.setattr("dotenv.load_dotenv", lambda *args, **kwargs: False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    app = create_app()
-    leaked = "ANTHROPIC_API_KEY" in os.environ
-    assert not leaked, "create_app() loaded .env despite the patch"
-    return TestClient(app)
+
+    def make(dist: Path = tmp_path / "no-build") -> TestClient:
+        monkeypatch.setattr(app_package, "FRONTEND_DIST", dist)
+        app = create_app()
+        leaked = "ANTHROPIC_API_KEY" in os.environ
+        assert not leaked, "create_app() loaded .env despite the patch"
+        return TestClient(app)
+
+    return make
+
+
+@pytest.fixture
+def client(make_client):
+    return make_client()
 
 
 @pytest.fixture(autouse=True)
@@ -144,6 +159,53 @@ def test_no_route_handler_is_a_coroutine_function(client):
     assert handlers, "found no routes, so this test checked nothing"
     async_paths = [h.path for h in handlers if inspect.iscoroutinefunction(h.endpoint)]
     assert async_paths == []
+
+
+# The built frontend, served at / by create_app() when frontend/dist exists.
+
+BUILT_INDEX = "<!doctype html><title>built</title>"
+
+
+@pytest.fixture
+def dist(tmp_path):
+    """A stand-in for `npm run build`'s output: index.html and a hashed asset."""
+    folder = tmp_path / "dist"
+    (folder / "assets").mkdir(parents=True)
+    (folder / "index.html").write_text(BUILT_INDEX)
+    (folder / "assets" / "index-a1b2c3.js").write_text("// built")
+    return folder
+
+
+def test_the_frontend_build_is_taken_from_the_package():
+    assert app_package.FRONTEND_DIST == Path(__file__).resolve().parent.parent / "frontend" / "dist"
+
+
+def test_with_a_build_the_root_serves_index_html_and_its_assets(make_client, dist):
+    client = make_client(dist)
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.text == BUILT_INDEX
+    assert client.get("/assets/index-a1b2c3.js").text == "// built"
+
+
+def test_with_a_build_the_api_routes_match_first(make_client, dist, extract_calls):
+    response = make_client(dist).post("/items")
+    assert response.status_code == 400
+    assert response.json() == {"detail": routes.NO_PHOTO}
+    assert extract_calls == []
+
+
+def test_with_a_build_a_wrong_method_on_an_api_path_is_a_404(make_client, dist):
+    """The mount fully matches any path, and Starlette prefers a full match to
+    a route that matches only the path, so this is the mount's 404, not a 405."""
+    assert make_client(dist).get("/items").status_code == 404
+
+
+def test_without_a_build_the_app_starts_and_the_root_is_a_404(make_client, tmp_path):
+    """Not check_dir=False, which would make every unmatched path a 500."""
+    client = make_client(tmp_path / "no-build")
+    assert client.get("/").status_code == 404
+    assert client.get("/assets/index-a1b2c3.js").status_code == 404
 
 
 # POST /items. The photo store and the database are faked through the names
