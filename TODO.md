@@ -451,8 +451,12 @@ sort them into a section.
 - **d10-router-wording**: ADR-0008, D10's "no router … until a second
   screen exists" is triggered literally by the capture flow's
   screens; the intent was pages, not states of one flow (an inference).
-  A clarifying line in ADR-0008, on a docs branch. On the same branch,
-  the pointers in ADR-0002, ADR-0007 and ADR-0008 to TODO items that are
-  done (the confirm screen, the upright guidance)
+  A clarifying line in ADR-0008, on a docs branch. On the same branch:
+  the pointers in ADR-0002, ADR-0007 and ADR-0008, and the docstrings in
+  `tests/test_routes.py`, to TODO items that are done (the confirm
+  screen, the upright guidance); and ADR-0008, D5 and D10's "the client
+  holds only an item ID and a failure count", now also the chosen photo
+  (for Try again), the value shown and the draft. The server still works
+  out unchanged or edited
 - **prettier**: add Prettier to `frontend/` on its own branch, with its
   format check beside lint in CI
