@@ -35,7 +35,10 @@ Config; BASELINES.md, *Held-out test set*).
   allowlist and `ALLOWED` in `tests/test_docker_image.py`, and the CI
   `docker` job's checks of `GET /` and `style.css` move to routes that
   remain. Then add the ADR-0009, D1 people to the IAP policy
-  (`IAP_MEMBERS`, `deploy/README.md`)
+  (`IAP_MEMBERS`, `deploy/README.md`). On the deployed service, check that
+  a real confirm through the UI answering `sent` reaches the saved screen
+  (not checked locally: Google blocks the Sheets scope for a local login),
+  and delete its row straight after
 - **observability**: minimal: one allowlisted record per read, only what
   ADR-0009, D3 allows: status, commit, prompt fingerprint, model,
   latency, request count and token usage per call, input size,
