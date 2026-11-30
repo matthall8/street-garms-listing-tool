@@ -454,3 +454,9 @@ sort them into a section.
   out unchanged or edited
 - **prettier**: add Prettier to `frontend/` on its own branch, with its
   format check beside lint in CI
+- **index-html-no-cache**: after a deploy, a browser can serve a cached
+  `index.html` that names asset files the new revision no longer has.
+  Consider `Cache-Control: no-cache` on `index.html`
+- **node-stage-buildplatform**: `FROM --platform=$BUILDPLATFORM` for the
+  Dockerfile's Node stage, so a Mac build doesn't run Node under amd64
+  emulation; its output is static, so it's safe
