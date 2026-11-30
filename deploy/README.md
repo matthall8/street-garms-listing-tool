@@ -415,7 +415,8 @@ Other answers:
 - `read failed or empty`: the read failed or found no ART number, and
   nothing was confirmed. Choose another photo.
 - A sign-in page or an error instead of JSON: IAP refused the `fetch`. Don't
-  write a script around it; wait for **mvp-confirm**'s screen.
+  write a script around it; wait for **mvp-cutover**, which deploys the
+  frontend's screens.
 
 The item stays in Postgres, confirmed. It isn't counted, because it predates
 the team trial's start (TODO.md, **trial-count-start**).
