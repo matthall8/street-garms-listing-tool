@@ -32,7 +32,7 @@ Config; BASELINES.md, *Held-out test set*).
   locally: Google blocks the Sheets scope for a local login); delete its
   row straight away; then add the ADR-0009, D1 people to `IAP_MEMBERS`
   (`deploy/README.md`), so staff never reach a service nobody has
-  checked. After **config-env-privacy**
+  checked
 - **observability**: minimal: one allowlisted record per read, only what
   ADR-0009, D3 allows: status, commit, prompt fingerprint, model,
   latency, request count and token usage per call, input size,
@@ -315,6 +315,11 @@ a quiet moment.
 - **ci-privacy-patterns**: run `check_private.py`'s pattern checks in
   CI, if they can run without private values, so a clone without
   `core.hooksPath` is still checked. A `hooks/` change, needs sign-off
+- **email-pattern-check**: an email-shaped pattern in
+  `hooks/check_private.py`, with exemptions (`example.com`, the `.iam`
+  test fixtures), in case staff emails turn up outside `config.env`,
+  whose values the hook already checks. A `hooks/` change, needs my
+  sign-off
 - **shared-photo-prep**: the eval harness's `photo_metadata` repeats
   `read_art`'s photo preparation (`upright()`) rather than sharing it. A
   test catches drift, but one function in `labels/` used by both would
@@ -381,10 +386,6 @@ sort them into a section.
   *Staff trial*'s were
 - **saturated-vs-later-run**. Decision: whether **adr-0006-saturated** and
   **later-run-rule**, now both in *Before the first*, overlap
-- **config-env-privacy**: `hooks/check_private.py` loads
-  `deploy/config.env`'s values, so other people's emails can't be
-  committed. Before **staff-access** adds them to `IAP_MEMBERS`. A
-  `hooks/` change, needs my sign-off
 - **ci-build-from-archive**: CI's `docker` job builds from the working
   directory, but `deploy/deploy.sh` builds from `git archive HEAD`, so CI
   doesn't exercise the deployed build path. Build from the archive there
@@ -460,3 +461,7 @@ sort them into a section.
 - **node-stage-buildplatform**: `FROM --platform=$BUILDPLATFORM` for the
   Dockerfile's Node stage, so a Mac build doesn't run Node under amd64
   emulation; its output is static, so it's safe
+- **config-env-read-gate**. Decision: whether `.claude/settings.json`'s
+  `Read(...)` ask list should cover `deploy/config.env`, now named private
+  data, so agents don't read the staff addresses into context. A
+  `.claude/` branch

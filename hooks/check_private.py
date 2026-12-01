@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Block a commit that adds a private value.
 
-The repo is public; the catalogue, the photos and the eval manifests (dev and
-held-out) are not. This checks what a commit adds against the real private
-values, locally, where they exist (CI never can). Standard library only, so
-it runs before `uv sync`.
+The repo is public; the catalogue, the photos, the eval manifests (dev and
+held-out) and the private values in `deploy/config.env` are not. This checks
+what a commit adds against the real private values, locally, where they exist
+(CI never can). Standard library only, so it runs before `uv sync`.
 
     check_private.py                      the staged diff (pre-commit)
     check_private.py --commit-msg FILE    a commit message (commit-msg)
@@ -36,6 +36,7 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NoReturn
+from urllib.parse import urlsplit
 
 ALLOWLIST = "hooks/allowed.sha256"
 LEDGER_FILES = ("evals/BASELINES.md", "TODO.md")
@@ -70,6 +71,23 @@ MANIFEST_COLUMNS = {
 NO_CODE = {"", "NONE", "UNKNOWN"}  # no code in the photo; labelled, no safe value
 MIN_NAME_WORDS = 3
 
+# Every deploy/config.env key, classified the same way. A value is private if
+# it identifies a person or a resource on its own.
+CONFIG_KEYS = {
+    "PROJECT_ID": "private",
+    "SHEET_ID": "private",
+    "SERVICE_URL": "private",
+    "IAP_MEMBERS": "private",
+    "REGION": "public",
+    "SHEET_TAB_ID": "public",
+    "AR_REPO": "public",
+}
+# KEY=value, the value unquoted or in single or double quotes, with nothing a
+# shell would expand. Any other line that isn't blank or a comment is an error.
+CONFIG_LINE = re.compile(
+    r"""([A-Za-z_][A-Za-z0-9_]*)=(?:"([^"$`\\]*)"|'([^']*)'|([^\s"'$`\\;&|<>()#]*))\s*"""
+)
+
 ASCII_UPPER = str.maketrans("abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 
 
@@ -93,6 +111,8 @@ class Private:
     names: dict[str, list[tuple[str, re.Pattern]]] = field(default_factory=dict)
     filenames: set[str] = field(default_factory=set)  # from every manifest
     photos: re.Pattern | None = None
+    config: dict[str, str] = field(default_factory=dict)  # lowercased value → type
+    config_pattern: re.Pattern | None = None
 
     def lengths(self) -> list[int]:
         return sorted({len(c) for c in self.codes})
@@ -104,6 +124,14 @@ class Private:
         if alternatives:
             body = "|".join(re.escape(a).replace(r"\ ", r"\s+") for a in alternatives)
             self.photos = re.compile(r"(?<!\w)(?:" + body + r")(?!\w)", re.IGNORECASE)
+
+    def compile_config(self) -> None:
+        """One pattern over the config values, longest first, never inside a
+        longer token; `-` and `.` are edges, so names built from the project
+        ID are caught too."""
+        if self.config:
+            body = "|".join(re.escape(v) for v in sorted(self.config, key=len, reverse=True))
+            self.config_pattern = re.compile(r"(?<!\w)(?:" + body + r")(?!\w)", re.IGNORECASE)
 
 
 def load_catalogue(path: Path, private: Private) -> None:
@@ -153,6 +181,40 @@ def load_manifest(path: Path, private: Private) -> None:
                     private.codes.setdefault(code, "expected_code")
 
 
+def load_config(path: Path, private: Private) -> None:
+    """Add deploy/config.env's private values. Parsed, never sourced: sourcing
+    would run the file's shell code in the hook. IAP_MEMBERS is split into
+    addresses, each without its `user:`/`group:` prefix; SERVICE_URL is kept
+    as its host, so it's caught without its scheme."""
+    seen = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = CONFIG_LINE.fullmatch(line)
+        if m is None:
+            raise ValueError("config line is not KEY=value")
+        key, value = m.group(1), next(g for g in m.groups()[1:] if g is not None)
+        kind = CONFIG_KEYS[key]
+        if key in seen:
+            raise ValueError("config key is set twice")
+        seen.add(key)
+        if kind != "private" or not value:
+            continue
+        if key == "IAP_MEMBERS":
+            values = [member.rpartition(":")[2] for member in value.split()]
+        elif key == "SERVICE_URL":
+            host = urlsplit(value if "://" in value else "//" + value).hostname
+            if not host:
+                raise ValueError("config SERVICE_URL has no host")
+            values = [host]
+        else:
+            values = [value]
+        for v in values:
+            if v:
+                private.config.setdefault(v.lower(), f"config_{key.lower()}")
+
+
 def code_parts(value: str) -> list[str]:
     """The code-shaped parts of a cell, so a doc quoting just the code from
     an `expected_art_line` cell is caught too. Tokens split at every
@@ -195,6 +257,8 @@ def private_hits(line: str, private: Private, lengths: list[int]) -> list[tuple[
                 hits += [("product_name", name)] * len(pattern.findall(folded))
     if private.photos is not None:
         hits += [("photo_filename", fold(m)) for m in private.photos.findall(line)]
+    if private.config_pattern is not None:
+        hits += [(private.config[m.lower()], m.lower()) for m in private.config_pattern.findall(line)]
     return hits
 
 
@@ -447,10 +511,11 @@ def run(argv: list[str]) -> int:
     parser.add_argument("--catalogue", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--manifest", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--holdout", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--config", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
 
     roots = [Path(".")]
-    if not (args.catalogue and args.manifest and args.holdout):
+    if not (args.catalogue and args.manifest and args.holdout and args.config):
         top, common = git(
             "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"
         ).splitlines()
@@ -458,6 +523,7 @@ def run(argv: list[str]) -> int:
     catalogue = args.catalogue or private_file(roots, "data/art-number.csv")
     manifest = args.manifest or private_file(roots, "evals/manifest.csv")
     holdout = args.holdout or private_file(roots, "evals/holdout/manifest.csv")
+    config = args.config or private_file(roots, "deploy/config.env")
 
     private = Private()
     if catalogue.exists():
@@ -472,7 +538,12 @@ def run(argv: list[str]) -> int:
         load_manifest(holdout, private)
     else:
         print("check_private: no held-out set; holdout checks skipped", file=sys.stderr)
+    if config.exists():
+        load_config(config, private)
+    else:
+        print("check_private: no deploy config; config checks skipped", file=sys.stderr)
     private.compile_photos()
+    private.compile_config()
     lengths = private.lengths()
 
     if args.range:
