@@ -183,9 +183,10 @@ removed in a later one is still caught. The md5 lines (`manifest …` and
 match the ledgers at HEAD, not at every earlier commit. So is the held-out
 notice (below). One command, must print nothing:
 `for c in $(git rev-list main..HEAD); do rest=$(.venv/bin/python hooks/check_private.py --range "$c~1...$c" 2>&1 | grep -v -E '^(holdout )?manifest |holdout checks skipped$'); case "$rest" in *skipped*) echo "skipped $c";; *"private value ("*) echo "private $c";; ?*) echo "error $c";; esac; done`
-- **skipped** (from any of these checks): `catalogue checks skipped` or
-  `manifest and md5 checks skipped` means the catalogue or the dev manifest
-  is missing, so the real-value checks didn't run. Stop and tell me.
+- **skipped** (from any of these checks): `catalogue checks skipped`,
+  `manifest and md5 checks skipped` or `config checks skipped` means the
+  catalogue, the dev manifest or `deploy/config.env` is missing, so the
+  real-value checks didn't run. Stop and tell me.
   That's a failed check, never a pass. `holdout checks skipped` is not a
   failure: while the held-out ledger in `evals/BASELINES.md` has no
   rows, the set doesn't exist yet, and once it has a row a missing set

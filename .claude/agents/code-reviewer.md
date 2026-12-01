@@ -85,7 +85,8 @@ This project:
   - A manifest or holdout manifest md5 line belongs to the Evals check
     below.
   - `blocked by an internal error`, or the stderr notice
-    `catalogue checks skipped` or `manifest and md5 checks skipped`: the
+    `catalogue checks skipped`, `manifest and md5 checks skipped` or
+    `config checks skipped`: the
     check didn't fully run. List it under Validation gaps, never as a pass.
     `holdout checks skipped` is not a gap: while the held-out ledger has no
     rows the set doesn't exist yet, and once it has a row a missing set
