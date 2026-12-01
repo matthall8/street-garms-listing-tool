@@ -724,6 +724,15 @@ class TestConfig:
         repo.stage("notes.md", f"open https://{s.CONFIG_SERVICE_HOST}/items\n")
         assert blocked(repo.check(), "config_service_url", "notes.md:1")
 
+    def test_service_url_without_a_scheme_blocks_on_its_host(self, repo):
+        repo.config.write_text(f"SERVICE_URL={s.CONFIG_SERVICE_HOST}\n")
+        repo.stage("notes.md", f"see {s.CONFIG_SERVICE_HOST} here\n")
+        assert blocked(repo.check(), "config_service_url", "notes.md:1")
+
+    def test_service_url_without_a_host_blocks(self, repo):
+        repo.config.write_text('SERVICE_URL="https://"\n')
+        assert internal_error(repo.check())
+
     def test_names_built_from_the_project_id_block(self, repo):
         repo.stage("notes.md", f"gs://{s.CONFIG_PROJECT_ID}-photos\n")
         assert blocked(repo.check(), "config_project_id", "notes.md:1")
