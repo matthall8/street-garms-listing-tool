@@ -461,3 +461,7 @@ sort them into a section.
 - **node-stage-buildplatform**: `FROM --platform=$BUILDPLATFORM` for the
   Dockerfile's Node stage, so a Mac build doesn't run Node under amd64
   emulation; its output is static, so it's safe
+- **config-env-read-gate**. Decision: whether `.claude/settings.json`'s
+  `Read(...)` ask list should cover `deploy/config.env`, now named private
+  data, so agents don't read the staff addresses into context. A
+  `.claude/` branch
