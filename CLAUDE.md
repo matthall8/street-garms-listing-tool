@@ -102,8 +102,7 @@ flag (TODO.md, *Backlog*). Its PR replaces this rule and that test together.
 **Private data never enters git** (`.gitignore:229-239`, `:248-249`).
 Catalogue, photos, manifest, results — photos can carry live Certilogo codes —
 and `deploy/config.env`'s private values (`CONFIG_KEYS` in
-`hooks/check_private.py`): the `IAP_MEMBERS` addresses, `PROJECT_ID`,
-`SHEET_ID` and `SERVICE_URL`. Never commit them,
+`hooks/check_private.py`). Never commit them,
 never paste a code into a commit message or issue. The `hooks/` pre-commit and
 commit-msg hooks check this against the real values locally; never bypass them.
 
