@@ -44,6 +44,18 @@ def load_script():
 check_private = load_script()
 
 
+CONFIG = f"""# Deploy settings
+PROJECT_ID="{s.CONFIG_PROJECT_ID}"
+REGION={s.CONFIG_REGION}
+
+AR_REPO='{s.CONFIG_AR_REPO}'
+SERVICE_URL="https://{s.CONFIG_SERVICE_HOST}"
+SHEET_ID="{s.CONFIG_SHEET_ID}"
+SHEET_TAB_ID="{s.CONFIG_SHEET_TAB_ID}"
+IAP_MEMBERS="user:{s.CONFIG_MEMBER} group:{s.CONFIG_GROUP}"
+"""
+
+
 def ledger(md5: str, column: str = "md5") -> str:
     return f"| date | {column} | what changed |\n|---|---|---|\n| 2026-01-01 | `{md5}` | synthetic |\n"
 
@@ -66,6 +78,7 @@ class Repo:
         self.catalogue = base / "private" / "catalogue.csv"
         self.manifest = base / "private" / "manifest.csv"
         self.holdout = base / "private" / "holdout.csv"  # absent until add_holdout()
+        self.config = base / "private" / "config.env"
 
     @classmethod
     def create(cls, base: Path) -> "Repo":
@@ -83,6 +96,7 @@ class Repo:
             f"{s.PHOTO},{s.EXPECTED_CODE},clear\n"
             f"{s.NEGATIVE_PHOTO},NONE,not_visible\n"
         )
+        repo.config.write_text(CONFIG)
         repo.git("init", "-q", "-b", "main")
         repo.write("TODO.md", ledger(repo.manifest_md5()))
         repo.commit("start")
@@ -131,6 +145,7 @@ class Repo:
             "--catalogue", str(catalogue or self.catalogue),
             "--manifest", str(manifest or self.manifest),
             "--holdout", str(self.holdout),
+            "--config", str(self.config),
             *args,
         ]
 
@@ -541,6 +556,7 @@ class TestDataFiles:
         assert "catalogue checks skipped" in err
         assert "manifest and md5 checks skipped" in err
         assert "holdout checks skipped" in err
+        assert "config checks skipped" in err
 
     def test_catalogue_missing_a_column_blocks(self, repo):
         repo.catalogue.write_text(f"Brand,Product Name\nBrand,{s.NAME}\n")
@@ -683,6 +699,98 @@ class TestHoldout:
         assert internal_error(repo.check())
 
 
+class TestConfig:
+    """deploy/config.env, through --config: private values block, public ones
+    don't, and anything the strict parser can't read fails closed."""
+
+    @pytest.mark.parametrize(
+        "value, kind",
+        [
+            (s.CONFIG_PROJECT_ID, "config_project_id"),
+            (s.CONFIG_SHEET_ID, "config_sheet_id"),
+            (s.CONFIG_SERVICE_HOST, "config_service_url"),
+            (s.CONFIG_MEMBER, "config_iap_members"),
+            (s.CONFIG_GROUP, "config_iap_members"),
+        ],
+        ids=["project", "sheet", "service", "user", "group"],
+    )
+    def test_private_value_blocks(self, repo, value, kind):
+        # CONFIG gives the members with their `user:`/`group:` prefixes, so
+        # the bare address blocking shows the prefix was stripped.
+        repo.stage("notes.md", f"intro\nsee {value} here\n")
+        assert blocked(repo.check(), kind, "notes.md:2")
+
+    def test_service_url_with_its_scheme_blocks(self, repo):
+        repo.stage("notes.md", f"open https://{s.CONFIG_SERVICE_HOST}/items\n")
+        assert blocked(repo.check(), "config_service_url", "notes.md:1")
+
+    def test_names_built_from_the_project_id_block(self, repo):
+        repo.stage("notes.md", f"gs://{s.CONFIG_PROJECT_ID}-photos\n")
+        assert blocked(repo.check(), "config_project_id", "notes.md:1")
+
+    def test_case_is_ignored(self, repo):
+        repo.stage("notes.md", f"mail {s.CONFIG_MEMBER.upper()}\n")
+        assert blocked(repo.check(), "config_iap_members", "notes.md:1")
+
+    @pytest.mark.parametrize("text", [f"x{s.CONFIG_MEMBER}", f"{s.CONFIG_PROJECT_ID}0"])
+    def test_inside_a_longer_token_passes(self, repo, text):
+        repo.stage("notes.md", f"see {text}\n")
+        assert repo.check().returncode == 0
+
+    def test_public_values_pass(self, repo):
+        repo.stage(
+            "notes.md", f"{s.CONFIG_REGION} {s.CONFIG_SHEET_TAB_ID} {s.CONFIG_AR_REPO}\n"
+        )
+        assert repo.check().returncode == 0
+
+    def test_empty_values_are_skipped(self, repo):
+        repo.config.write_text('PROJECT_ID=""\nSERVICE_URL=\nIAP_MEMBERS=\'\'\n')
+        repo.stage("notes.md", "nothing\n")
+        result = repo.check()
+        assert result.returncode == 0
+        assert "config checks skipped" not in result.stderr
+
+    def test_a_message_and_text_are_checked(self, repo):
+        assert blocked(repo.check("--text", f"docs: {s.CONFIG_GROUP}"), "config_iap_members", "text:1")
+
+    @pytest.mark.parametrize(
+        "line",
+        [
+            "export PROJECT_ID=x",
+            "PROJECT_ID=$(id)",
+            'PROJECT_ID="${HOME}"',
+            "PROJECT_ID=a b",
+            'PROJECT_ID="unclosed',
+            "PROJECT_ID",
+        ],
+        ids=["export", "command", "expansion", "space", "unclosed", "no-value"],
+    )
+    def test_malformed_line_blocks(self, repo, line):
+        repo.config.write_text(f"{line}\n")
+        assert internal_error(repo.check())
+
+    def test_unknown_key_blocks(self, repo):
+        repo.config.write_text(CONFIG + "NEW_SETTING=x\n")
+        result = repo.check_subprocess()
+        assert result.returncode == 1
+        assert "blocked by an internal error (KeyError)" in result.stderr
+        assert "NEW_SETTING" not in result.stdout + result.stderr
+
+    def test_repeated_key_blocks(self, repo):
+        repo.config.write_text(CONFIG + 'PROJECT_ID="other"\n')
+        assert internal_error(repo.check())
+
+    def test_missing_config_prints_the_notice(self, repo, tmp_path):
+        repo.stage("notes.md", f"see {s.CONFIG_PROJECT_ID}\n")
+        result = repo.check_subprocess("--config", str(tmp_path / "absent.env"))
+        assert result.returncode == 0
+        assert "check_private: no deploy config; config checks skipped" in result.stderr
+
+    def test_example_config_keys_are_classified(self):
+        private = check_private.Private()
+        check_private.load_config(ROOT / "deploy" / "config.example.env", private)
+
+
 class TestWrappers:
     """The real hooks, installed in the throwaway repo. No catalogue or
     manifest there, so only the pattern checks can block."""
@@ -727,8 +835,10 @@ class TestWrappers:
         shutil.copy(hooked.catalogue, hooked.write("data/art-number.csv", ""))
         shutil.copy(hooked.manifest, hooked.write("evals/manifest.csv", ""))
         shutil.copy(hooked.holdout, hooked.write("evals/holdout/manifest.csv", ""))
+        shutil.copy(hooked.config, hooked.write("deploy/config.env", ""))
         hooked.write(
-            ".git/info/exclude", "hooks\n.venv\ndata/\nevals/manifest.csv\nevals/holdout/\n"
+            ".git/info/exclude",
+            "hooks\n.venv\ndata/\nevals/manifest.csv\nevals/holdout/\ndeploy/config.env\n",
         )
         linked = Repo(tmp_path / "linked")
         hooked.git("worktree", "add", "-q", "-b", "topic", str(linked.path))
