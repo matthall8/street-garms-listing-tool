@@ -350,7 +350,22 @@ ERROR and each upload's record is INFO, or ERROR when it failed.
 
    To change the policy: edit the file, commit, and apply the change to the
    live policy; read-back fails until the two match.
-4. Fire a test alert: an ERROR entry against the service, in a log of its
+4. Verify the channel, which read-back checks. `gcloud` has no command for
+   it, so through the Monitoring API, with `CHANNEL` from step 3. The first
+   call emails a code such as `G-123456`; the second submits it.
+
+   ```
+   TOKEN="$(gcloud auth print-access-token)"
+   curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+     -d '{}' "https://monitoring.googleapis.com/v3/${CHANNEL}:sendVerificationCode"
+   curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+     -d '{"code": "<code from the email>"}' "https://monitoring.googleapis.com/v3/${CHANNEL}:verify" \
+     -o /dev/null -w '%{http_code}\n'
+   ```
+
+   The second prints `200`. Its response body, left out here, holds the
+   address.
+5. Fire a test alert: an ERROR entry against the service, in a log of its
    own. The email arrives within a few minutes.
 
    ```
