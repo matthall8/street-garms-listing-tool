@@ -53,7 +53,9 @@ build_and_push() {
     docker info >/dev/null 2>&1 || { echo "Docker isn't running" >&2; exit 1; }
     # Build from the commit, not the disk: the context is exactly HEAD's
     # tracked files, filtered by its .dockerignore.
-    git archive --format=tar HEAD | docker build --platform linux/amd64 -t "$IMAGE" -
+    # COMMIT names the image's commit in the app's log record (Dockerfile).
+    git archive --format=tar HEAD \
+      | docker build --platform linux/amd64 --build-arg COMMIT="$COMMIT" -t "$IMAGE" -
     docker push "$IMAGE"
     DIGEST="$(registry_digest)"
   fi
@@ -64,10 +66,10 @@ build_and_push() {
   echo "digest $DIGEST"
 }
 
-# The database and bucket settings are plain environment variables, read by the
-# app from trial-records on; an image before that ignores them. There is no
-# database password: the app logs in through the Cloud SQL connector with IAM
-# authentication (ADR-0008, Amendments).
+# The database, bucket and Sheet settings are plain environment variables
+# (service_env, deploy/lib.sh); an image from before a setting ignores it.
+# There is no database password: the app logs in through the Cloud SQL
+# connector with IAM authentication (ADR-0008, Amendments).
 deploy_service() {
   run_gcloud run deploy "$SERVICE" \
     --region "$REGION" \

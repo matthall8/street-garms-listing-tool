@@ -73,7 +73,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - run: docker build --platform linux/amd64 -t listing-tool:ci .
+      # A dummy commit: the check below fails CI, not the first production
+      # record, if the Dockerfile's ARG/ENV pair breaks.
+      - run: docker build --platform linux/amd64 --build-arg COMMIT=ci-dummy-commit -t listing-tool:ci .
+      - run: test "$(docker run --rm listing-tool:ci python -c 'import os; print(os.environ.get("COMMIT"))')" = ci-dummy-commit
       # Fails by name if a driver doesn't load in the image, whatever the app
       # happens to import at startup. Proves they load, not that they connect.
       - run: docker run --rm listing-tool:ci python -c "import psycopg, google.cloud.storage, google.cloud.sql.connector, google.auth.transport.requests"
