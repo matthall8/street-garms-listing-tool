@@ -10,6 +10,7 @@ would have no effect.
 from dataclasses import asdict
 
 import pytest
+from pydantic_ai.usage import RunUsage
 
 from labels import pipeline
 from labels.art_number import parse
@@ -18,11 +19,16 @@ from labels.schemas import (
     AmbiguousCharacter,
     ArtLegibility,
     ArtNumberReading,
-    LabelReading,
 )
+from labels.transcribe import ArtRead
 from tests import synthetic as s
 
 PHOTO = (b"not-really-an-image", "image/png")
+
+
+def art_read(reading: ArtNumberReading) -> ArtRead:
+    """What a stubbed transcribe() returns: the reading, as one unrotated call."""
+    return ArtRead(reading, "test", RunUsage(requests=1), rotated=False)
 
 
 @pytest.fixture
@@ -33,8 +39,8 @@ def run(monkeypatch):
     """
 
     def _run(code=None, legibility: ArtLegibility = "clear", ambiguous=()):
-        reading = LabelReading(
-            art=ArtNumberReading(
+        reading = art_read(
+            ArtNumberReading(
                 art_number_raw=code,
                 art_legible=legibility,
                 ambiguous_characters=list(ambiguous),
@@ -331,9 +337,7 @@ class TestOneRead:
 
         def fake_transcribe(art):
             seen.append(art)
-            return LabelReading(
-                art=ArtNumberReading(art_number_raw=clean_code, art_legible="clear")
-            )
+            return art_read(ArtNumberReading(art_number_raw=clean_code, art_legible="clear"))
 
         monkeypatch.setattr(pipeline, "transcribe", fake_transcribe)
         extract_bytes(art=PHOTO, source="one.png")
@@ -347,9 +351,9 @@ class TestOneRead:
 
         calls = []
         monkeypatch.setattr(
-            T, "transcribe_art",
+            T, "read_art",
             lambda data, media_type, model=None: calls.append((data, media_type))
-            or ArtNumberReading(art_legible="not_visible"),
+            or art_read(ArtNumberReading(art_legible="not_visible")),
         )
 
         T.transcribe(art=PHOTO)
@@ -475,7 +479,7 @@ class TestFromReading:
         """One gate, two entry points: a replay of a saved read must get what
         the app got from the same read."""
         monkeypatch.setattr(
-            pipeline, "transcribe", lambda art: LabelReading(art=reading)
+            pipeline, "transcribe", lambda art: art_read(reading)
         )
         replayed = from_reading(reading, source="test.png")
 

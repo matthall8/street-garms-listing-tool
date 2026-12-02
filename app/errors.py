@@ -41,8 +41,9 @@ class LogUnhandledErrors:
             # (fastapi/routing.py; starlette/routing.py, scope.update).
             route = scope.get("route")
             where = scope["method"] + (f" {route.path}" if route is not None else "")
-            # The class, never the message.
-            logger.error("%s failed: error=%s", where, type(exc).__name__)
+            error = type(exc).__name__  # the class, never the message
+            logger.error("%s failed: error=%s", where, error,
+                         extra={"json_fields": {"route": where, "error": error}})
             if started:  # too late for a 500
                 return
             response = JSONResponse(status_code=500, content={"detail": SERVER_ERROR})

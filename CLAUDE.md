@@ -15,8 +15,8 @@ in-flight work; results are in `evals/BASELINES.md`.
 ```
 main.py  /  app/routes.py
   ├─ app/photos.py         POST /items only: the photo → Cloud Storage, first
-  ├─ labels/pipeline.py    extract_bytes() = transcribe(), then from_reading()
-  │    ├─ labels/transcribe.py   1 vision call → LabelReading    (the only module that calls the model)
+  ├─ labels/pipeline.py    read_bytes() = transcribe(), then from_reading(); extract_bytes() drops the ArtRead
+  │    ├─ labels/transcribe.py   1 vision call → ArtRead         (the only module that calls the model)
   │    │    └─ labels/photo.py        upright(): applies the EXIF orientation tag   (pure, no I/O)
   │    └─ from_reading()         the only join point; no API call, so replays can run it on saved reads
   │         ├─ labels/art_number.py   parse() → Art              (pure, no I/O)
@@ -24,7 +24,8 @@ main.py  /  app/routes.py
   │                                       ↓
   │                                   labels/schemas.py → Extraction
   ├─ app/db.py             POST /items: the item's row → Postgres, last; its confirm updates the row
-  └─ app/sheet.py          the confirm and Post to Sheet: the final value → the Sheet, after the row
+  ├─ app/sheet.py          the confirm and Post to Sheet: the final value → the Sheet, after the row
+  └─ app/logs.py           every app log line: one JSON object with a severity; one record per upload
 ```
 
 `schemas.py` is shared vocabulary and imports nothing of ours. `art_number.py`

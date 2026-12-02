@@ -269,6 +269,63 @@ print("on: " + ", ".join(on) if on else "off")
 ')"
 check "IAP Data Access logs" "off" "$audit"
 
+# --- ERROR alert -------------------------------------------------------------
+
+step "ERROR alert"
+# The live policy, found by the file's display name, against the file. The
+# channel's resource name names the project and its labels hold the address:
+# neither leaves the parsers.
+eval "$(run_gcloud_for_parser monitoring policies list --format=json | python3 -c '
+import json, shlex, sys
+want = json.load(open(sys.argv[1]))
+service = sys.argv[2]
+live = [p for p in json.load(sys.stdin) if p.get("displayName") == want["displayName"]]
+p = live[0] if len(live) == 1 else {}
+filters = lambda x: [c.get("conditionMatchedLog", {}).get("filter") for c in x.get("conditions", [])]
+rate = lambda x: x.get("alertStrategy", {}).get("notificationRateLimit", {}).get("period", "")
+channels = p.get("notificationChannels", [])
+out = {
+    "A_COUNT": str(len(live)),
+    "A_ENABLED": "true" if p.get("enabled") else "false",
+    "A_FILTER": "as the file" if p and filters(p) == filters(want) else "differs from the file",
+    "A_SERVICE": "yes" if all(f"resource.labels.service_name=\"{service}\"" in f
+                              for f in filters(want)) else "no",
+    "A_RATE": rate(p),
+    "A_RATE_WANT": rate(want),
+    "A_CHANNELS": str(len(channels)),
+    "A_CHANNEL": channels[0] if len(channels) == 1 else "",
+}
+for k, v in out.items():
+    print(f"{k}={shlex.quote(v)}")
+' deploy/alert-policy.json "$SERVICE")"
+
+check "policies with its name" "1"           "$A_COUNT"
+check "enabled"                "true"        "$A_ENABLED"
+check "file names \$SERVICE"   "yes"         "$A_SERVICE"
+check "filter"                 "as the file" "$A_FILTER"
+check "rate limit"             "$A_RATE_WANT" "$A_RATE"
+check "notification channels"  "1"           "$A_CHANNELS"
+
+# Channels are beta-only in gcloud. Checked first: --quiet would install it.
+if [ -z "$(gcloud info --format='value(installation.components.beta)')" ]; then
+  check "gcloud beta component" "installed" "missing"
+elif [ -n "$A_CHANNEL" ]; then
+  eval "$(run_gcloud_for_parser beta monitoring channels describe "$A_CHANNEL" --format=json | python3 -c '
+import json, shlex, sys
+c = json.load(sys.stdin)
+out = {
+    "C_TYPE": c.get("type", ""),
+    "C_ENABLED": "true" if c.get("enabled") else "false",
+    "C_VERIFIED": c.get("verificationStatus", ""),
+}
+for k, v in out.items():
+    print(f"{k}={shlex.quote(v)}")
+')"
+  check "  its type"     "email"    "$C_TYPE"
+  check "  enabled"      "true"     "$C_ENABLED"
+  check "  verification" "VERIFIED" "$C_VERIFIED"
+fi
+
 # --- Result ------------------------------------------------------------------
 
 step "Result"

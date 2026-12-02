@@ -15,6 +15,10 @@ def create_app() -> FastAPI:
 
     load_dotenv()
 
+    from app.logs import configure_logging
+
+    configure_logging()
+
     app = FastAPI()
 
     from app.errors import LogUnhandledErrors

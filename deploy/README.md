@@ -317,6 +317,65 @@ Check: `read-back.sh`, *Runtime account's roles*: on the project, the photo
 bucket and the secret, the account holds exactly these three plus step 7's
 secret role, and nothing else. It reads only those three policies.
 
+### 12. ERROR alert
+
+One email when the service logs at ERROR or above, at most one per 5
+minutes: the policy in [`alert-policy.json`](alert-policy.json). Its filter
+is the service's entries at ERROR or above, except the request log:
+
+- Cloud Run's own error lines stay in: a crash or running out of memory
+  writes no app line.
+- The request log is left out: an unhandled error already writes the
+  middleware's line.
+
+The app's lines are JSON with a `severity` (`app/logs.py`), so failures are
+ERROR and each upload's record is INFO, or ERROR when it failed.
+
+1. In the console, *Monitoring → Alerting → Edit notification channels →
+   Email → Add new*: the developer's address, display name
+   `listing-tool alerts`. The address goes in neither git nor
+   `deploy/config.env`.
+2. Notification channels are beta-only in `gcloud`, so `read-back.sh` needs
+   the beta component: `gcloud components install beta`.
+3. Apply the policy with that channel. Once: `create` isn't idempotent, and a
+   second run makes a second policy, which read-back fails on.
+
+   ```
+   CHANNEL="$(gcloud beta monitoring channels list --project "$PROJECT_ID" \
+     --filter='displayName="listing-tool alerts"' --format='value(name)')"
+   gcloud monitoring policies create --project "$PROJECT_ID" \
+     --policy-from-file=deploy/alert-policy.json --notification-channels="$CHANNEL"
+   ```
+
+   To change the policy: edit the file, commit, and apply the change to the
+   live policy; read-back fails until the two match.
+4. Verify the channel, which read-back checks. `gcloud` has no command for
+   it, so through the Monitoring API, with `CHANNEL` from step 3. The first
+   call emails a code such as `G-123456`; the second submits it.
+
+   ```
+   TOKEN="$(gcloud auth print-access-token)"
+   curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+     -d '{}' "https://monitoring.googleapis.com/v3/${CHANNEL}:sendVerificationCode"
+   curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+     -d '{"code": "<code from the email>"}' "https://monitoring.googleapis.com/v3/${CHANNEL}:verify" \
+     -o /dev/null -w '%{http_code}\n'
+   ```
+
+   The second prints `200`. Its response body, left out here, holds the
+   address.
+5. Fire a test alert: an ERROR entry against the service, in a log of its
+   own. The email arrives within a few minutes.
+
+   ```
+   gcloud logging write listing-tool-alert-test '{"message": "alert test"}' \
+     --project "$PROJECT_ID" --payload-type=json --severity=ERROR \
+     --monitored-resource-type=cloud_run_revision \
+     --monitored-resource-labels="service_name=listing-tool,location=${REGION}"
+   ```
+
+Check: `read-back.sh`, *ERROR alert*.
+
 ## Deploy
 
 ```
@@ -332,8 +391,9 @@ It refuses a dirty tree, untracked files included, and any commit not on
 `origin/main`, so every image is reviewed, through CI and its commit tag is
 on GitHub. The image is built from the commit itself (`git archive`), never
 from files on disk; the clean tree is for the script and `lib.sh`, which
-are read from disk. It builds for `linux/amd64`, tags the image with the
-full commit hash and pushes it. If this
+are read from disk. It builds for `linux/amd64`, passes the full commit hash
+as the `COMMIT` build arg, which each upload's log record carries, tags the
+image with it and pushes it. If this
 commit's image is already in the registry, it reuses it: tags are immutable,
 and a rebuild would give a different digest. It deploys by digest, checks that
 a request with no sign-in is redirected to Google sign-in, and grants IAP
@@ -365,14 +425,17 @@ commit tag points to, that a request with no sign-in is redirected to Google
 sign-in, log retention, and that IAP's Data Access logs are off. It also
 checks steps 8–11: the instance's settings, the database and its users, the
 bucket, and that on the project, the photo bucket and the secret the runtime
-account holds exactly its four roles and nothing else. Exits 1 if any check
-fails. Run it after every deploy.
+account holds exactly its four roles and nothing else. And step 12: one
+policy with the file's name, enabled, with the file's filter and rate limit,
+and exactly one notification channel, of type email, enabled and verified;
+it never prints the channel or its address. Exits 1 if any check fails. Run
+it after every deploy.
 
 ## When a confirm answers `failed`
 
 The append to the Sheet failed or timed out. Check the intake tab anyway,
-since a timed-out append may have landed. The log has one line,
-`POST /items/{id}/confirm failed: step=sheets error=<class>`:
+since a timed-out append may have landed. The log has one line, whose
+`message` is `POST /items/{item_id}/confirm failed: step=sheets error=<class>`:
 
 - `HTTPError`: a refusal from the Sheets API, most likely the Sheet's
   sharing, the token's scope or the tab ID.

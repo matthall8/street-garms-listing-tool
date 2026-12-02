@@ -192,3 +192,15 @@ def test_web_path_sends_upright(sent, monkeypatch):
 def test_harness_path_sends_upright(sent, tagged_file):
     eval_transcription.get_art_number_reading(tagged_file, model="test")
     _assert_upright(sent)
+
+
+@pytest.mark.parametrize("data, rotated", [
+    (_encode("JPEG", orientation=6), True),
+    (_encode("JPEG", orientation=1), False),
+    (_encode("JPEG"), False),
+    (_encode("PNG"), False),
+], ids=["tagged 6", "tagged 1", "untagged JPEG", "untagged PNG"])
+def test_rotated_is_true_only_when_upright_rotates(sent, data, rotated):
+    read = transcribe.read_art(data, "image/png" if data[:4] == b"\x89PNG" else "image/jpeg")
+    assert read.rotated is rotated
+    assert (sent[0][0] != data) is rotated

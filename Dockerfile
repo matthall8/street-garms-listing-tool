@@ -27,5 +27,11 @@ EXPOSE 8080
 RUN useradd app
 USER app
 
+# The git commit the image was built from, for the app's log record. deploy.sh
+# passes it; CI and local builds read `unknown`. After the dependency layers,
+# so a new commit doesn't rebuild them.
+ARG COMMIT=unknown
+ENV COMMIT=$COMMIT
+
 # A shell expands $PORT (Cloud Run injects it); exec keeps uvicorn as PID 1 so it receives SIGTERM.
 CMD ["sh", "-c", "exec uvicorn --factory app:create_app --host 0.0.0.0 --port ${PORT:-8080} --no-access-log"]

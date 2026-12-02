@@ -11,32 +11,44 @@ Every test here runs offline. Two guards keep it that way:
 - `no_real_stores` does the same for the photo store, the database and the
   Sheet.
 
-The patch target is app.routes.extract_bytes, NOT labels.pipeline.extract_bytes
-— routes.py does `from labels.pipeline import extract_bytes`, which binds the
+The patch target is app.routes.read_bytes, NOT labels.pipeline.read_bytes
+— routes.py does `from labels.pipeline import read_bytes`, which binds the
 name at import time, so patching the source module would have no effect.
 """
 
+import argparse
 import inspect
 import io
+import json
 import logging
 import os
 import struct
 import zlib
 from contextlib import contextmanager
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 from fastapi import FastAPI, UploadFile
 from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 from PIL import Image
+from pydantic_ai.usage import RunUsage
 
 import app as app_package
+import eval_transcription
 from app import create_app, routes
 from app.errors import SERVER_ERROR
+from app.logs import JsonFormatter
 from generate_openapi import SCHEMA_PATH, create_schema
 from labels.pipeline import from_reading
-from labels.schemas import AmbiguousCharacter, ArtNumberReading, Extraction
+from labels.schemas import (
+    AmbiguousCharacter,
+    ArtLegibility,
+    ArtNumberReading,
+    Extraction,
+)
+from labels.transcribe import ART_MODEL, USAGE_FIELDS, ArtRead
 from tests import synthetic as s
 
 
@@ -66,9 +78,9 @@ def client(make_client):
 @pytest.fixture(autouse=True)
 def no_real_extraction(monkeypatch):
     def unpatched(art, source=""):
-        pytest.fail("extract_bytes was not patched: this test would call the API")
+        pytest.fail("read_bytes was not patched: this test would call the API")
 
-    monkeypatch.setattr(routes, "extract_bytes", unpatched)
+    monkeypatch.setattr(routes, "read_bytes", unpatched)
 
 
 @pytest.fixture
@@ -76,16 +88,23 @@ def extract_calls(monkeypatch):
     """Patch the pipeline with a fake that succeeds and records each call."""
     calls = []
 
-    def fake_extract(art, source=""):
+    def fake_read(art, source=""):
         calls.append({"art": art, "source": source})
-        return _extraction(source)
+        return _extraction(source), _art_read()
 
-    monkeypatch.setattr(routes, "extract_bytes", fake_extract)
+    monkeypatch.setattr(routes, "read_bytes", fake_read)
     return calls
 
 
-def failing_extract(art, source=""):
-    raise TimeoutError("boom")
+REPORTED = "reported-model-name"
+USAGE = RunUsage(requests=1, input_tokens=1500, output_tokens=40)
+
+
+def _art_read(legibility: ArtLegibility = "clear", rotated: bool = False) -> ArtRead:
+    """What the call reports alongside the Extraction."""
+    code = None if legibility == "not_visible" else "TESTCODE"
+    reading = ArtNumberReading(art_number_raw=code, art_legible=legibility)
+    return ArtRead(reading, REPORTED, USAGE, rotated)
 
 
 def _extraction(source: str) -> Extraction:
@@ -301,7 +320,8 @@ def test_items_stores_the_row(client, extract_calls, stored):
 def test_items_empty_read_returns_null_and_stores_null(client, stored, monkeypatch):
     empty = _extraction("")
     empty.art_number_raw, empty.art_base, empty.legibility = None, None, "not_visible"
-    monkeypatch.setattr(routes, "extract_bytes", lambda art, source="": empty)
+    monkeypatch.setattr(routes, "read_bytes",
+                        lambda art, source="": (empty, _art_read("not_visible")))
 
     response = client.post("/items", files=_photo())
     assert response.status_code == 200
@@ -516,7 +536,7 @@ def _fails(*args, **kwargs):
     "step, target, detail",
     [
         ("photo", (routes.photos, "store_photo"), routes.PHOTO_NOT_SAVED),
-        ("read", (routes, "extract_bytes"), routes.READ_FAILED),
+        ("read", (routes, "read_bytes"), routes.READ_FAILED),
         ("insert", (routes.db, "connect"), routes.READ_NOT_SAVED),
         ("insert", (routes.db, "insert_item"), routes.READ_NOT_SAVED),
     ],
@@ -534,7 +554,10 @@ def test_items_failure_is_a_502_with_a_fixed_message_and_one_log_line(
     assert RAW not in response.text
 
     (record,) = [r for r in caplog.records if r.name == routes.logger.name]
-    assert record.getMessage() == f"POST /items failed: step={step} error=TimeoutError"
+    assert record.levelno == logging.ERROR
+    assert record.getMessage() == f"POST /items {step}_failed"
+    assert record.json_fields["status"] == f"{step}_failed"
+    assert record.json_fields["error"] == "TimeoutError"
     assert RAW not in caplog.text
 
     # Decision order: nothing after the failed step runs.
@@ -554,6 +577,135 @@ def test_the_reading_rebuilt_from_an_extraction_is_the_reading_read():
     )
     extraction = from_reading(original, source="zz-item")
     assert ArtNumberReading.model_validate(routes._reading(extraction)) == original
+
+
+# POST /items' record (app/routes.py, _log_create): one line per upload past
+# validation.
+
+UPLOAD_ID = "0b5e1d2c-0000-4000-8000-0000000a1b2c"
+
+# Decision 4 of the observability brief, by name: a key added to
+# RECORD_FIELDS without changing this list fails here.
+ALLOWLIST = {
+    "status", "error", "legibility", "commit", "prompt", "model", "reported_model",
+    "read_ms", "requests", "input_tokens", "output_tokens", "cache_read_tokens",
+    "cache_write_tokens", "upload_bytes", "width", "height", "rotated",
+}
+
+# How each status is reached: what to make fail, if anything.
+STATUSES = {
+    "ok": None,
+    "photo_failed": (routes.photos, "store_photo"),
+    "read_failed": (routes, "read_bytes"),
+    "insert_failed": (routes.db, "insert_item"),
+}
+
+
+@pytest.fixture
+def records(client, extract_calls, stored, monkeypatch, caplog):
+    """POST /items once, failing at `status`'s step; the routes logger's records."""
+    monkeypatch.setattr(routes, "uuid4", lambda: UUID(UPLOAD_ID))
+
+    def post(status: str):
+        if STATUSES[status] is not None:
+            monkeypatch.setattr(*STATUSES[status], _fails)
+        with caplog.at_level(logging.INFO, logger=routes.logger.name):
+            client.post("/items", files=_photo())
+        return [r for r in caplog.records if r.name == routes.logger.name]
+
+    return post
+
+
+def test_the_record_fields_are_the_allowlist():
+    assert set(routes.RECORD_FIELDS) == ALLOWLIST
+    assert len(routes.RECORD_FIELDS) == len(ALLOWLIST)
+
+
+@pytest.mark.parametrize("status", STATUSES)
+def test_each_status_is_one_record_with_exactly_the_allowlisted_keys(records, status):
+    (record,) = records(status)
+    assert record.json_fields["status"] == status
+    assert set(record.json_fields) == ALLOWLIST
+    assert record.levelno == (logging.INFO if status == "ok" else logging.ERROR)
+    assert record.getMessage() == f"POST /items {status}"
+    assert record.exc_info is None
+
+
+def test_an_ok_record_has_the_read_and_the_upload(records, monkeypatch):
+    monkeypatch.setenv("COMMIT", "abc123")
+    (record,) = records("ok")
+    fields = record.json_fields
+    assert fields["error"] is None
+    assert fields["legibility"] == "clear"
+    assert fields["commit"] == "abc123"
+    assert fields["model"] == ART_MODEL
+    assert fields["reported_model"] == REPORTED
+    assert isinstance(fields["read_ms"], int) and fields["read_ms"] >= 0
+    assert {f: fields[f] for f in USAGE_FIELDS} == {f: getattr(USAGE, f) for f in USAGE_FIELDS}
+    assert (fields["upload_bytes"], fields["width"], fields["height"]) == (len(PHOTO), 6, 5)
+    assert fields["rotated"] is False
+
+
+def test_a_rotated_read_says_so(records, monkeypatch):
+    monkeypatch.setattr(routes, "read_bytes",
+                        lambda art, source="": (_extraction(source), _art_read(rotated=True)))
+    (record,) = records("ok")
+    assert record.json_fields["rotated"] is True
+
+
+def test_a_failed_read_carries_what_it_has(records):
+    """No read returned: no legibility, usage or rotated. The upload, the
+    configuration and the time the read took are known."""
+    (record,) = records("read_failed")
+    fields = record.json_fields
+    assert fields["error"] == "TimeoutError"
+    nulls = {"legibility", "reported_model", "rotated", *USAGE_FIELDS}
+    assert all(fields[f] is None for f in nulls)
+    assert all(fields[f] is not None for f in ALLOWLIST - nulls - {"commit"})
+
+
+def test_a_failed_photo_store_has_no_read(records):
+    (record,) = records("photo_failed")
+    fields = record.json_fields
+    assert fields["read_ms"] is None and fields["legibility"] is None
+    assert fields["upload_bytes"] == len(PHOTO)
+
+
+def test_a_failed_insert_has_the_read(records):
+    (record,) = records("insert_failed")
+    assert record.json_fields["legibility"] == "clear"
+    assert record.json_fields["requests"] == USAGE.requests
+
+
+def test_the_commit_is_null_off_the_image(records, monkeypatch):
+    monkeypatch.delenv("COMMIT", raising=False)
+    (record,) = records("ok")
+    assert record.json_fields["commit"] is None
+
+
+def test_the_record_prompt_fingerprint_is_the_eval_reports(records):
+    """One fingerprint function, so a trial record names the prompt the way
+    an eval report header does."""
+    (record,) = records("ok")
+    header = eval_transcription.run_metadata(
+        argparse.Namespace(model="test", limit=None, repeat=1, note=None), manifest=Path(__file__))
+    assert record.json_fields["prompt"] == header["prompt"]
+
+
+@pytest.mark.parametrize("status", STATUSES)
+def test_no_record_carries_a_message_an_item_id_or_a_value(records, status):
+    (record,) = records(status)
+    line = JsonFormatter().format(record)
+    for leak in (RAW, UPLOAD_ID, "TESTCODE", "Test Jacket", "label.jpg"):
+        assert leak not in line
+
+
+def test_a_rejected_upload_logs_no_record(client, extract_calls, stored, caplog):
+    """Cloud Run's request log has the 400; no read happened."""
+    with caplog.at_level(logging.INFO, logger=routes.logger.name):
+        response = client.post("/items", files=_photo("image/png"))  # a JPEG
+    assert response.status_code == 400
+    assert [r for r in caplog.records if r.name == routes.logger.name] == []
 
 
 # POST /items/{id}/confirm. The database is faked as for POST /items; what the
@@ -685,7 +837,7 @@ def test_a_failed_append_answers_failed_and_logs_one_line(client, confirms, monk
     assert len(confirms["confirm"]) == 1
     (record,) = [r for r in caplog.records if r.name == routes.logger.name]
     assert record.getMessage() == (
-        "POST /items/{id}/confirm failed: step=sheets error=TimeoutError"
+        "POST /items/{item_id}/confirm failed: step=sheets error=TimeoutError"
     )
     for leak in (RAW, s.SPLIT_SI_9, ITEM_ID):
         assert leak not in caplog.text
@@ -730,7 +882,7 @@ def test_confirm_database_failure_is_a_502_with_a_fixed_message_and_one_log_line
 
     (record,) = [r for r in caplog.records if r.name == routes.logger.name]
     assert record.getMessage() == (
-        "POST /items/{id}/confirm failed: step=confirm error=TimeoutError"
+        "POST /items/{item_id}/confirm failed: step=confirm error=TimeoutError"
     )
     assert RAW not in caplog.text and ITEM_ID not in caplog.text
     assert confirms["appended"] == []
@@ -804,7 +956,7 @@ def test_post_to_sheet_failed_append_answers_failed_and_logs_one_line(
     assert (response.status_code, response.json()) == (200, {"sheet": "failed"})
     (record,) = [r for r in caplog.records if r.name == routes.logger.name]
     assert record.getMessage() == (
-        "POST /items/{id}/post-to-sheet failed: step=sheets error=TimeoutError"
+        "POST /items/{item_id}/post-to-sheet failed: step=sheets error=TimeoutError"
     )
     for leak in (RAW, STORED, ITEM_ID):
         assert leak not in caplog.text
@@ -844,7 +996,7 @@ def test_post_to_sheet_database_failure_is_a_502_with_one_log_line(
     assert RAW not in response.text
     (record,) = [r for r in caplog.records if r.name == routes.logger.name]
     assert record.getMessage() == (
-        "POST /items/{id}/post-to-sheet failed: step=load error=TimeoutError"
+        "POST /items/{item_id}/post-to-sheet failed: step=load error=TimeoutError"
     )
     assert RAW not in caplog.text and ITEM_ID not in caplog.text
     assert posts["appended"] == []
@@ -935,3 +1087,72 @@ def test_the_openapi_schema_documents_the_sheet_outcome_on_both_routes(client):
     outcome = schema["components"]["schemas"]["SheetOutcome"]
     assert outcome["properties"]["sheet"]["enum"] == ["sent", "failed", "unknown"]
     assert outcome["required"] == ["sheet"]
+
+
+# Every app line as the handler writes it (app/logs.py).
+
+
+@pytest.fixture
+def app_lines(client, monkeypatch):
+    """What create_app()'s handler writes, captured: a list of parsed lines."""
+    from app import logs
+
+    stream = io.StringIO()
+    monkeypatch.setattr(logs._HANDLER, "stream", stream)
+
+    def lines() -> list[dict]:
+        return [json.loads(line) for line in stream.getvalue().splitlines()]
+
+    return lines
+
+
+def test_every_app_line_is_json_with_a_severity_and_no_value(
+    client, app_lines, extract_calls, stored, confirms, monkeypatch
+):
+    """An ok upload (INFO), a handled failure and an unhandled one (ERROR):
+    each line parses, has a severity, and carries no message, ID or value."""
+    monkeypatch.setattr(routes, "uuid4", lambda: UUID(UPLOAD_ID))
+    client.post("/items", files=_photo())
+    monkeypatch.setattr(routes.sheet, "add_to_sheet", _fails)
+    _confirm(client, {"final_value": s.SPLIT_SI_9})
+
+    def raises(route, final_value):
+        raise RuntimeError(f"{RAW} {ITEM_ID} {final_value}")
+
+    monkeypatch.setattr(routes, "_append", raises)
+    _confirm(TestClient(client.app, raise_server_exceptions=False),
+             {"final_value": s.SPLIT_SI_9})
+
+    lines = app_lines()
+    assert [line["severity"] for line in lines] == ["INFO", "ERROR", "ERROR"]
+    text = "\n".join(map(json.dumps, lines))
+    for leak in (RAW, UPLOAD_ID, ITEM_ID, s.SPLIT_SI_9, "TESTCODE", "Traceback"):
+        assert leak not in text
+
+
+def test_a_handled_and_an_unhandled_failure_name_the_route_alike(
+    client, app_lines, confirms, monkeypatch
+):
+    """The handled line's route is read from the router, the unhandled one's
+    from scope["route"]: the same APIRoute, so one spelling."""
+    monkeypatch.setattr(routes.db, "connect", _fails)
+    _confirm(client, {"final_value": s.SPLIT_SI_9})
+    monkeypatch.setattr(routes.db, "connect", contextmanager(lambda: (yield "a connection")))
+
+    def raises(route, final_value):
+        raise RuntimeError(RAW)
+
+    monkeypatch.setattr(routes, "_append", raises)
+    _confirm(TestClient(client.app, raise_server_exceptions=False),
+             {"final_value": s.SPLIT_SI_9})
+
+    handled, unhandled = app_lines()
+    assert handled["step"] == "confirm"
+    assert handled["route"] == unhandled["route"] == "POST /items/{item_id}/confirm"
+
+
+def test_each_route_is_named_by_its_template(client):
+    named = {routes._route(r.endpoint) for r in routes.router.routes if isinstance(r, APIRoute)}
+    assert named == {
+        "POST /items", "POST /items/{item_id}/confirm", "POST /items/{item_id}/post-to-sheet",
+    }

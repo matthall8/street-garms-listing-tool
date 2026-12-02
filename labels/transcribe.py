@@ -1,10 +1,11 @@
-"""The vision half: a label photo in, a LabelReading out.
+"""The vision half: a label photo in, an ArtRead out.
 
 One read per listing: the ART number, which needs character-level precision
 and strict anti-guessing rules. The care-label details read was removed; it is
 kept at the `parked/details-read` tag.
 """
 
+import hashlib
 from dataclasses import dataclass
 from functools import cache
 
@@ -15,7 +16,7 @@ from pydantic_ai.providers.anthropic import AnthropicProvider
 from pydantic_ai.usage import RunUsage
 
 from labels.photo import upright
-from labels.schemas import ArtNumberReading, LabelReading
+from labels.schemas import ArtNumberReading
 
 ART_MODEL = "anthropic:claude-sonnet-5"
 
@@ -34,6 +35,12 @@ CLIENT_RETRIES = 2
 OUTPUT_RETRIES = 1
 
 NOT_SENT = "not sent (model default)"
+
+# A read's model requests (output retries included, the SDK's HTTP retries
+# not) and tokens, from its run result: the eval reports' usage and the trial
+# record's.
+USAGE_FIELDS = ("requests", "input_tokens", "output_tokens", "cache_read_tokens",
+                "cache_write_tokens")
 
 # The run header's `model_settings`: what the request sets, and the retries
 # around it.
@@ -118,6 +125,14 @@ RULES
 # Sent with the photo on every call. A constant so the eval harness can fingerprint it.
 ART_USER_MESSAGE = "Transcribe the ART number visible in this image."
 
+
+def fingerprint(data: bytes) -> str:
+    """Short hash: enough to tell two versions apart, not a security measure.
+    One function, so the trial record's prompt fingerprint matches the eval
+    report headers'."""
+    return hashlib.sha256(data).hexdigest()[:12]
+
+
 def build_model(model: str) -> Model | str:
     """An `anthropic:` model whose client retries CLIENT_RETRIES times; any
     other model (`test`) by name, as before.
@@ -158,6 +173,7 @@ class ArtRead:
     reading: ArtNumberReading
     model_name: str | None  # as the API reports it
     usage: RunUsage
+    rotated: bool  # whether upright() rotated the photo before it was sent
 
 
 def read_art(data: bytes, media_type: str, model: str = ART_MODEL) -> ArtRead:
@@ -166,12 +182,14 @@ def read_art(data: bytes, media_type: str, model: str = ART_MODEL) -> ArtRead:
     Every path to the model (CLI, web form, eval harness) comes through here,
     so this is where the photo is turned upright.
     """
-    data, media_type = upright(data, media_type)
+    sent, sent_type = upright(data, media_type)
     result = get_art_agent(model).run_sync([
         ART_USER_MESSAGE,
-        BinaryContent(data=data, media_type=media_type),
+        BinaryContent(data=sent, media_type=sent_type),
     ])
-    return ArtRead(result.output, result.response.model_name, result.usage)
+    # upright() returns its input object when it doesn't rotate.
+    return ArtRead(result.output, result.response.model_name, result.usage,
+                   rotated=sent is not data)
 
 
 def transcribe_art(
@@ -181,6 +199,6 @@ def transcribe_art(
     return read_art(data, media_type, model).reading
 
 
-def transcribe(art: tuple[bytes, str]) -> LabelReading:
+def transcribe(art: tuple[bytes, str]) -> ArtRead:
     """Read the ART number from the label photo, as (image_bytes, media_type)."""
-    return LabelReading(art=transcribe_art(*art))
+    return read_art(*art)

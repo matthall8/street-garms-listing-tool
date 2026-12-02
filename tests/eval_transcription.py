@@ -69,7 +69,9 @@ from labels.transcribe import (
     ART_PROMPT,
     ART_USER_MESSAGE,
     SETTINGS_RECORD,
+    USAGE_FIELDS,
     ArtRead,
+    fingerprint,
     read_art,
 )
 
@@ -88,10 +90,6 @@ MIN_SIDES = 15      # the gate never runs on fewer garment-sides (ADR-0002)
 GATE_PERCENT = 80   # of garment-sides correct, rounded up (ADR-0002)
 # Between the code and the model, or scoring what comes back.
 PACKAGES = ("pydantic-ai", "anthropic", "pydantic", "pydantic-evals", "pillow")
-# From each read's run result: model requests (output retries included, the
-# SDK's HTTP retries not) and tokens.
-USAGE_FIELDS = ("requests", "input_tokens", "output_tokens", "cache_read_tokens",
-                "cache_write_tokens")
 
 
 def levenshtein(a: str, b: str) -> int:
@@ -674,11 +672,6 @@ def git(*args: str) -> str:
         ["git", *args], cwd=EVALS.parent, capture_output=True, text=True
     )
     return result.stdout.strip()
-
-
-def fingerprint(data: bytes) -> str:
-    """Short hash: enough to tell two versions apart, not a security measure."""
-    return hashlib.sha256(data).hexdigest()[:12]
 
 
 def versions() -> str:

@@ -1,0 +1,22 @@
+{
+  "displayName": "listing-tool errors",
+  "combiner": "OR",
+  "enabled": true,
+  "conditions": [
+    {
+      "displayName": "listing-tool logged ERROR or above",
+      "conditionMatchedLog": {
+        "filter": "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"listing-tool\" AND severity>=ERROR AND NOT logName:\"run.googleapis.com%2Frequests\""
+      }
+    }
+  ],
+  "alertStrategy": {
+    "notificationRateLimit": {
+      "period": "300s"
+    }
+  },
+  "documentation": {
+    "mimeType": "text/markdown",
+    "content": "listing-tool logged at ERROR or above. In Logs Explorer, filter on the service and severity>=ERROR. The policy: deploy/README.md, step 12."
+  }
+}

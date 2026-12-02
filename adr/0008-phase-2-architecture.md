@@ -54,7 +54,7 @@ Postgres     private bucket
 The path of one item:
 
 1. Staff photograph the label, and the file uploads unchanged (D9).
-2. `POST /items` stores the photo, makes the read through `extract_bytes()`, and
+2. `POST /items` stores the photo, makes the read through `read_bytes()`, and
    stores the item in Postgres. Only the ID and the value shown go back (D3, D5).
 3. Staff confirm or edit the value. If the read looks wrong, upload again starts
    a new item (D5).
@@ -85,12 +85,12 @@ stops waiting after about 2 minutes and offers staff upload again, which starts 
 and be paid for.
 
 **Move to async when** batch processing is introduced, or the trial shows reads
-regularly hitting the limit. `extract_bytes()` wouldn't change, only the
+regularly hitting the limit. `read_bytes()` wouldn't change, only the
 endpoint and how the frontend waits.
 
 ### D3: Frontend
 The staff app is a TypeScript frontend calling a Python JSON API. The API is a
-thin layer over `extract_bytes()`, so `labels/` doesn't change.
+thin layer over `read_bytes()`, so `labels/` doesn't change.
 
 The frontend and the API are served from one origin, so the edge auth (D1)
 covers both and no CORS is needed.
@@ -223,7 +223,7 @@ Each external system has one module in `app/` (`app/db.py`, `app/photos.py`,
 `app/sheet.py`), the only importer of its client. `labels/transcribe.py` remains
 the only caller of the model, and `labels/` imports no other client.
 
-Route tests patch those modules, as they patch `extract_bytes` today. A test that
+Route tests patch those modules, as they patch `read_bytes` today. A test that
 reaches an unpatched one fails.
 
 A few tests run against real Postgres, because they cover the numbers the trial
@@ -306,7 +306,7 @@ and TypeScript is a major version behind until typescript-eslint catches up.
   the Postgres driver, and the boundary test checks each against its one module.
   It doesn't list them today, so without this nothing catches a stray import.
 - D8: CI fails if the test database URL is missing.
-- D9: a test that the bytes reaching `extract_bytes()` equal the bytes uploaded.
+- D9: a test that the bytes reaching `read_bytes()` equal the bytes uploaded.
   The frontend uploads the original `File`; review checks nothing draws it to
   a canvas first.
 - D9: at **deploy**, a real upload from the staff member's phone arrives in a
@@ -321,8 +321,9 @@ and TypeScript is a major version behind until typescript-eslint catches up.
   tracing may record, the limits on what reaches the Sheet, and the Google Cloud
   region.
 - **TODO.md:** **mvp-confirm** (the confirm screen's design and wording),
-  **upright-guidance** (the upright-photo guidance), **web-hardening** and
-  **observability**.
+  **upright-guidance** (the upright-photo guidance), **web-hardening**, and
+  the app's log lines (`app/logs.py`; each upload's record, `RECORD_FIELDS`
+  in `app/routes.py`).
 
 ## Alternatives considered
 - **D1, AWS ECS Fargate with login at the load balancer:** rejected. More setup

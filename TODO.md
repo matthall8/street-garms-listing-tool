@@ -27,18 +27,13 @@ repeats the gate check: fingerprints, `labels/` unchanged, and the
 `pydantic-ai` and `anthropic` locks (ADR-0007, *Scope and storage*,
 Config; BASELINES.md, *Held-out test set*).
 
-- **staff-access**: in order: deploy; check that a real confirm through
+- **staff-access**: in order, on the deploy that carries the log record:
+  check that a real confirm through
   the UI answers `sent` and reaches the saved screen (not checkable
   locally: Google blocks the Sheets scope for a local login); delete its
   row straight away; then add the ADR-0009, D1 people to `IAP_MEMBERS`
   (`deploy/README.md`), so staff never reach a service nobody has
   checked
-- **observability**: minimal: one allowlisted record per read, only what
-  ADR-0009, D3 allows: status, commit, prompt fingerprint, model,
-  latency, request count and token usage per call, input size,
-  dimensions and whether it was rotated
-- **image-commit**: add the git commit to the image, which has no
-  `.git`. With **observability**, the first branch that reads it
 - **trial-admin**: the feedback Sheet, with what it holds and who it's
   shared with (ADR-0009, *What's held where*, D1); the weekly status
   meeting (ADR-0007, *Team feedback*); the once-per-working-day count
@@ -200,8 +195,10 @@ configuration and can be done during the trial.
 - **reviewer-eval**: plant known defects on a scratch branch and count
   what the reviewer catches; shares setup with **mutation-test**
 - **post-trial-hardening**: CSRF, rate limits, security headers, a kill
-  switch, request IDs, cost per read and alerts, the items left out of
-  the trial's web hardening and **observability**. Revisit before
+  switch, request IDs, cost per read and alerts beyond the ERROR alert,
+  the items left out of the trial's web hardening, and those left out of
+  its observability: Sentry and a monitoring ADR amending ADR-0009.
+  Revisit before
   anyone beyond the trial uses the app. The kill switch's manual-entry
   fallback needs rethinking: ADR-0007 makes the Sheet the only place to
   type a number.
@@ -433,16 +430,6 @@ sort them into a section.
   question: does an ART number confirmed before the start or during a
   pause use up its first entry, and does `received_at` or
   `confirmed_at` decide the window? Before **staff-trial**
-- **deploy-env-comment**: the comment above `deploy_service`
-  (`deploy/deploy.sh`) calls the plain environment variables the
-  database and bucket settings, but `service_env` (`deploy/lib.sh`) also
-  sets `SHEET_ID` and `SHEET_TAB_ID`. Fix it the next time `deploy.sh`
-  changes
-- **log-route-spelling**: the unhandled-error line (`app/errors.py`)
-  names a route by its template, `/items/{item_id}/...`, but
-  `_log_failure`'s callers (`app/routes.py`) write `/items/{id}/...`, so
-  a log search for one misses the other. Use one spelling. With
-  **observability**
 - **d10-router-wording**: ADR-0008, D10's "no router … until a second
   screen exists" is triggered literally by the capture flow's
   screens; the intent was pages, not states of one flow (an inference).
@@ -465,3 +452,14 @@ sort them into a section.
   `Read(...)` ask list should cover `deploy/config.env`, now named private
   data, so agents don't read the staff addresses into context. A
   `.claude/` branch
+- **quality-numbers-readers**. Decision: who may read quality numbers
+  mid-trial (review rate, edit rate, empty reads). A project team
+  question under ADR-0007: the edit rate is part of the gate, and
+  ADR-0007 rejects changing the configuration mid-trial
+- **weekly-quality-query**: the review rate isn't stored (`items` holds
+  `reading` only), so a weekly query needs a replay through
+  `from_reading()`, not SQL; related to **monitoring**
+- **uptime-check**: behind IAP a probe only gets the 302 unless it signs
+  in
+- **slo-runbook**: an SLO and a runbook for the service; no item had
+  them
