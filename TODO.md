@@ -452,3 +452,14 @@ sort them into a section.
   `Read(...)` ask list should cover `deploy/config.env`, now named private
   data, so agents don't read the staff addresses into context. A
   `.claude/` branch
+- **quality-numbers-readers**. Decision: who may read quality numbers
+  mid-trial (review rate, edit rate, empty reads). A project team
+  question under ADR-0007: the edit rate is part of the gate, and
+  ADR-0007 rejects changing the configuration mid-trial
+- **weekly-quality-query**: the review rate isn't stored (`items` holds
+  `reading` only), so a weekly query needs a replay through
+  `from_reading()`, not SQL; related to **monitoring**
+- **uptime-check**: behind IAP a probe only gets the 302 unless it signs
+  in
+- **slo-runbook**: an SLO and a runbook for the service; no item had
+  them
