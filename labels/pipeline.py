@@ -6,7 +6,7 @@ from pathlib import Path
 from labels.art_number import art_candidate, parse, split_art_line
 from labels.catalogue import resolve
 from labels.schemas import ArtNumberReading, Extraction
-from labels.transcribe import transcribe
+from labels.transcribe import ArtRead, transcribe
 
 Photo = tuple[bytes, str]  # (image_bytes, media_type)
 
@@ -56,10 +56,16 @@ def from_reading(art_read: ArtNumberReading, source: str = "") -> Extraction:
     )
 
 
+def read_bytes(art: Photo, source: str = "") -> tuple[Extraction, ArtRead]:
+    """Full pipeline over raw image bytes, with what the call reported: the
+    route logs it (app/routes.py); the Extraction doesn't carry it."""
+    art_read = transcribe(art=art)
+    return from_reading(art_read.reading, source), art_read
+
+
 def extract_bytes(art: Photo, source: str = "") -> Extraction:
     """Full pipeline over raw image bytes — the form web uploads arrive in."""
-    art_read = transcribe(art=art).art
-    return from_reading(art_read, source)
+    return read_bytes(art, source)[0]
 
 
 def _photo(path: Path) -> Photo:

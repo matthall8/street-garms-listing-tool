@@ -53,15 +53,9 @@ class ArtNumberReading(BaseModel):
     )
 
 
-class LabelReading(BaseModel):
-    """What transcription returns for one listing: the ART read."""
-
-    art: ArtNumberReading
-
-
 @dataclass
 class Extraction:
-    """A LabelReading joined with downstream product interpretation."""
+    """An ART read joined with downstream product interpretation."""
 
     source_image: str
     art_number_raw: str | None

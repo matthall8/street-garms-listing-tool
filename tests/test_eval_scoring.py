@@ -811,7 +811,7 @@ class TestPhotoRecord:
         def read(data, media_type, model):
             seen["read"] = media_type
             return transcribe.ArtRead(ArtNumberReading(art_legible="not_visible"), "test",
-                                      RunUsage(requests=1))
+                                      RunUsage(requests=1), rotated=False)
 
         def record(data, media_type):
             seen["record"] = media_type
