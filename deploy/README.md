@@ -326,8 +326,7 @@ is the service's entries at ERROR or above, except the request log:
 - Cloud Run's own error lines stay in: a crash or running out of memory
   writes no app line.
 - The request log is left out: an unhandled error already writes the
-  middleware's line, and request entries carry the client IP and user
-  agent, which an email would copy into an inbox.
+  middleware's line.
 
 The app's lines are JSON with a `severity` (`app/logs.py`), so failures are
 ERROR and each upload's record is INFO, or ERROR when it failed.

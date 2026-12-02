@@ -3,7 +3,7 @@
 On Cloud Run, Cloud Logging parses a line that is one JSON object into the
 entry's jsonPayload, takes `severity` as the entry's severity and `message` as
 its summary. A plain-text line gets no severity, and the ERROR alert filters on
-it (deploy/alert-policy.yaml). Written by hand: a logging library would be a
+it (deploy/alert-policy.json). Written by hand: a logging library would be a
 new dependency.
 
 Only what a caller passes as `json_fields` and the formatted message leave a
