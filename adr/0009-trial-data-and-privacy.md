@@ -101,7 +101,8 @@ Anthropic as well as the bucket.
 ### D3: What logs and tracing may record
 
 Allowlisted fields only: enums, fingerprints, counts and numeric measurements such as latency and input size. No photos and no staff
-emails. **observability** follows this.
+emails. The app's log lines follow this (`app/logs.py`; each upload's record,
+`RECORD_FIELDS` in `app/routes.py`).
 
 ### D4: ART numbers and Certilogo codes in trial data
 
@@ -174,7 +175,8 @@ by someone not in the IAP policy can't be detected.
   puts the API key in Secret Manager and leaves IAP access logs off, all before
   the founder review. **trial-records** and **sheets-push** put their own
   credential in Secret Manager, if one exists (amended 2026-11-13).
-- **observability** records only what D3 allows.
+- Each upload's log record holds only what D3 allows (`RECORD_FIELDS`,
+  `app/routes.py`).
 - The founder review includes D2's check and D1's Sheet-sharing check.
 - The project team's stage 3 decision also sets the deletion date.
 - ADR-0007's *Stop Rule* uses D7's definition.

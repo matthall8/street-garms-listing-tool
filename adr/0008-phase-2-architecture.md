@@ -321,8 +321,9 @@ and TypeScript is a major version behind until typescript-eslint catches up.
   tracing may record, the limits on what reaches the Sheet, and the Google Cloud
   region.
 - **TODO.md:** **mvp-confirm** (the confirm screen's design and wording),
-  **upright-guidance** (the upright-photo guidance), **web-hardening** and
-  **observability**.
+  **upright-guidance** (the upright-photo guidance), **web-hardening**, and
+  the app's log lines (`app/logs.py`; each upload's record, `RECORD_FIELDS`
+  in `app/routes.py`).
 
 ## Alternatives considered
 - **D1, AWS ECS Fargate with login at the load balancer:** rejected. More setup
