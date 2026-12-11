@@ -463,3 +463,8 @@ sort them into a section.
   in
 - **slo-runbook**: an SLO and a runbook for the service; no item had
   them
+- **reviewer-readme-pointer**: `.claude/agents/code-reviewer.md` points
+  to README.md's *These are pattern matches, not a guarantee* under
+  *How AI coding agents are used*; that section is now *How it's built*.
+  Consider pointing it at `hooks/README.md` instead, so README rewording
+  can't break it. Under `.claude/`, so it needs Matt's approval
