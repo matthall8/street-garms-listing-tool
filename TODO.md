@@ -251,7 +251,7 @@ a quiet moment.
   confident hit relaxes no season in the code (`season_not_in_code`,
   ADR-0005). Same PR: `review_reasons`, CLAUDE.md's invariant and its
   restatements (GLOSSARY.md's catalogue outcome, "deliberately
-  doesn't"; README.md, *Deliberate choices*), and the tests it inverts:
+  doesn't"), and the tests it inverts:
   `test_catalogue_miss_does_not_flag`,
   `test_pin_catalogue_miss_does_not_flag` and the split's pin tests
   (ADR-0005's accepted costs), named when they're written. Drafted from
@@ -463,3 +463,8 @@ sort them into a section.
   in
 - **slo-runbook**: an SLO and a runbook for the service; no item had
   them
+- **reviewer-readme-pointer**: `.claude/agents/code-reviewer.md` points
+  to README.md's *These are pattern matches, not a guarantee* under
+  *How AI coding agents are used*; that section is now *How it's built*.
+  Consider pointing it at `hooks/README.md` instead, so README rewording
+  can't break it. Under `.claude/`, so it needs Matt's approval
