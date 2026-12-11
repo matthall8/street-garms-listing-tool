@@ -42,12 +42,11 @@ Module map: [CLAUDE.md](CLAUDE.md), *Flow*. Terms: [GLOSSARY.md](GLOSSARY.md).
 ## Why it's built this way
 
 - **The model doesn't interpret.** A replay of saved reads showed 21% would
-  have gone out wrong with no flag when the model was asked to identify the
-  product. Moving every judgement into code made errors visible and testable
+  have gone out wrong with no flag when the model was asked to interpret the
+  label's fields. Moving every judgement into code made errors visible and testable
   ([ADR-0001](adr/0001-model-vs-code-responsibilities.md)).
 - **Not an agent loop.** One constrained call per photo is enough; a loop
-  would add cost and failure modes without improving the read
-  ([ADR-0001](adr/0001-model-vs-code-responsibilities.md), *Decision*).
+  would add cost and failure modes without improving the read.
 - **Proven before use.** The pass mark and test rules were fixed before the
   held-out set was run, and staff confirm every result during the trial
   ([ADR-0002](adr/0002-phase-1-acceptance.md)).
@@ -64,7 +63,7 @@ back label).
 | 2026-10-30 | development set, run 0 | 32 of 36 (89%) |
 | 2026-11-06 | held-out set, gate run | 24 of 27, with 22 needed: passed |
 
-Each read cost about $0.012 in run 0 and $0.017 in the gate run. On the
+Each read cost about $0.012 in run 0. On the
 deployed service a read takes 1.4–3.0s on a warm instance (4 test uploads);
 a cold start adds about 13s.
 
@@ -102,7 +101,8 @@ Most serious first.
 - The catalogue, eval photos and ground truth never enter git; hooks check
   every commit against the real values ([hooks/README.md](hooks/README.md)).
 - The deployed app sits behind Google sign-in, open to named accounts only.
-- Trial records and photos are stored in London and deleted after the trial
+- Trial records and photos are stored in London and deleted after the trial;
+  each photo is also sent to Anthropic for its read
   ([ADR-0009](adr/0009-trial-data-and-privacy.md)).
 
 ## How it's built
@@ -119,9 +119,10 @@ Written with AI coding agents (Claude Code), under these controls:
   and tests the backend and frontend and builds the Docker image.
 - **A ruleset on `main`:** every change arrives by PR with green CI, with no
   force pushes. Agents never merge.
-- **Pattern matches, not a guarantee.** A command phrased another way can get
-  past the hooks and agent permissions, so the rules also stay in CLAUDE.md as
-  instructions, and the reviewer flags any change to them.
+- **These are pattern matches, not a guarantee.** A command phrased another
+  way, or a read through the shell, can get past the hooks and agent
+  permissions, so the rules also stay in CLAUDE.md as instructions, and the
+  reviewer flags any change to the hooks.
 
 ## Running it
 
