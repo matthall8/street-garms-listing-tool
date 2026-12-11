@@ -1,13 +1,15 @@
 # Street Garms: Listing Tool
 
+Designed and built by Matt Hall.
+
 ![Street Garms logo](assets/logosg.png)
 
 Reads the product code from a photo of a Stone Island or C.P. Company label,
 so staff can start a listing by confirming a result instead of typing it.
 
-**Status:** deployed on Google Cloud Run behind sign-in. Passed its held-out
-test (24 of 27 labels read correctly, with 22 needed); founder review in
-progress; the team trial follows.
+**Status (11 Dec 2026):** deployed on Google Cloud Run behind sign-in.
+Passed its held-out test (24 of 27 labels read correctly, with 22 needed);
+founder review in progress; the team trial follows.
 
 **Stack:** Python 3.13, FastAPI, Pydantic AI and Claude; React, TypeScript,
 Vite and Tailwind; Postgres, Cloud Storage and Google Sheets.
@@ -41,14 +43,20 @@ Module map: [CLAUDE.md](CLAUDE.md), *Flow*. Terms: [GLOSSARY.md](GLOSSARY.md).
 
 ## Why it's built this way
 
-- **The model doesn't interpret.** A replay of saved reads showed 21% would
-  have gone out wrong with no flag when the model was asked to interpret the
-  label's fields. Moving every judgement into code made errors visible and testable
-  ([ADR-0001](adr/0001-model-vs-code-responsibilities.md)).
-- **Not an agent loop.** One constrained call per photo is enough; a loop
-  would add cost and failure modes without improving the read.
-- **Proven before use.** The pass mark and test rules were fixed before the
-  held-out set was run, and staff confirm every result during the trial
+- **The model doesn't interpret.** When the model was asked to interpret
+  the label's fields, 21% of reads would have gone out wrong with no flag: a
+  replay of the 2026-10-08 development baseline (28 photos of 10 garments,
+  3 reads each; small and in-sample). Moving every judgement into code made
+  errors visible and testable
+  ([ADR-0001](adr/0001-model-vs-code-responsibilities.md), *Evidence*).
+- **Not an agent loop.** One constrained call per photo passed the held-out
+  test; a loop would add cost and failure modes.
+- **Measured, not eyeballed.** Saved reads replay through the code at no API
+  cost, and in phase 1 a change to what the model sees counted only if it
+  passed a sign test fixed before the run
+  ([ADR-0006](adr/0006-decision-rule-for-prompt-changes.md)). The pass mark
+  and test rules were fixed before the held-out set was run, and staff
+  confirm every result during the trial
   ([ADR-0002](adr/0002-phase-1-acceptance.md)).
 
 Decisions and their reasons: [adr/](adr/).
@@ -107,7 +115,7 @@ Most serious first.
 
 ## How it's built
 
-Written with AI coding agents (Claude Code), under these controls:
+I built it with Claude Code, under these controls:
 
 - **[CLAUDE.md](CLAUDE.md) is the rule set:** architecture, domain invariants
   and working rules, such as committing before an eval run and never
