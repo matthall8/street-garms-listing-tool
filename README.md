@@ -12,7 +12,7 @@ progress; the team trial follows.
 **Stack:** Python 3.13, FastAPI, Pydantic AI and Claude; React, TypeScript,
 Vite and Tailwind; Postgres, Cloud Storage and Google Sheets.
 
-<img src="assets/live-confirm-screen-normal.png" alt="The tool on a phone: the label photo, the ART number read from it, and Edit or Confirm" width="360">
+<img src="assets/app-screenshot.png" alt="The tool on a phone: the label photo, the ART number read from it, and Edit or Confirm" width="360">
 
 
 ## The problem
