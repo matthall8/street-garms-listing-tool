@@ -126,7 +126,7 @@ A client generated from one service's settings and never set at the project
 level stays attached to that service only.
 
 `deploy.sh` grants IAP access to `IAP_MEMBERS` after it checks sign-in works:
-the developer only until **staff-access** (`TODO.md`).
+the people ADR-0009, D1 names.
 
 Check: `gcloud iap settings get --project "$PROJECT_ID"` shows `oauthSettings`
 (don't paste its output anywhere), and `read-back.sh` passes its IAP checks.
