@@ -392,8 +392,8 @@ sort them into a section.
   for a revision not seen before, run the gate check against its commit
   (`labels/`, the locked dependencies, the fingerprints). A new revision
   alone isn't a configuration change; a failed check is flagged to the
-  project team the next day (ADR-0007, *Stop Rule*;
-  **mid-trial-config-rule**). With **trial-queries**
+  project team the next day (ADR-0007, *Stop Rule*, and *Amendments*,
+  2026-12-14). With **trial-queries**
 - **trial-start-revision**: note the serving revision in the feedback
   Sheet's trial-start entry. With **staff-trial**
 - **revision-summary**: BASELINES.md gets a summary of the daily revision
@@ -407,10 +407,10 @@ sort them into a section.
   **trial-count-start** and **revision-gate-check**. Open: how the trial
   start and any pauses get into the query (literals at the top of the
   file, a `trial_periods` table, or a local script; Studio can't expand
-  variables); and, with **mid-trial-config-rule**, an ADR-0007
-  question: does an ART number confirmed before the start or during a
-  pause use up its first entry, and does `received_at` or
-  `confirmed_at` decide the window? Before **staff-trial**
+  variables). Decision, for the project team (ADR-0007): does an ART
+  number confirmed before the start or during a pause use up its first
+  entry, and does `received_at` or `confirmed_at` decide the window?
+  Before **staff-trial**
 - **d10-router-wording**: ADR-0008, D10's "no router … until a second
   screen exists" is triggered literally by the capture flow's
   screens; the intent was pages, not states of one flow (an inference).

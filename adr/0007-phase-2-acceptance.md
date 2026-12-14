@@ -1,6 +1,7 @@
 # ADR-0007: Phase 2 acceptance
 
-- **Status:** Accepted (project team, 2026-11-09)
+- **Status:** Accepted (project team, 2026-11-09); amended 2026-12-14
+  (*Amendments*)
 - **Date:** 2026-11-09
 - **Amends:** ADR-0001, ADR-0002, ADR-0006
 - **Terms:** see `GLOSSARY.md`.
