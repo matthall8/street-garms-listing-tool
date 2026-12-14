@@ -19,6 +19,8 @@ CLAUDE.md. Phase 1 gate: adr/0002. Baselines and md5 ledgers: evals/BASELINES.md
   section.
 
 ## Next
+- **backup-restore**
+- **founder-review**
 
 ## Staff trial
 Phase 2: the build for ADR-0007's trial, under ADR-0008 and ADR-0009.
@@ -27,29 +29,8 @@ repeats the gate check: fingerprints, `labels/` unchanged, and the
 `pydantic-ai` and `anthropic` locks (ADR-0007, *Scope and storage*,
 Config; BASELINES.md, *Held-out test set*).
 
-- **staff-access**: in order, on the deploy that carries the log record:
-  check that a real confirm through
-  the UI answers `sent` and reaches the saved screen (not checkable
-  locally: Google blocks the Sheets scope for a local login); delete its
-  row straight away; then add the ADR-0009, D1 people to `IAP_MEMBERS`
-  (`deploy/README.md`), so staff never reach a service nobody has
-  checked
-- **trial-admin**: the feedback Sheet, with what it holds and who it's
-  shared with (ADR-0009, *What's held where*, D1); the weekly status
-  meeting (ADR-0007, *Team feedback*); the once-per-working-day count
-  and Sheet comparison (ADR-0008, D6, D7)
-- **staff-instructions**: what the staff member does for upright photos,
-  empty and failed reads, the hand log and the downtime log, a wrong
-  confirm and a failed Sheet write (ADR-0008, D7), and who may upload
-  (ADR-0007, *Stages*). Wording follows the frontend's screens; a
-  change during the trial restarts the count (ADR-0007, *Stop Rule*).
-  Before **founder-review**
 - **backup-restore**: restore one backup before the team trial
-  (ADR-0008, *Build constraints*, D6). After **trial-records**
-- **mid-trial-config-rule**. Decision: ADR-0007 allows a mid-trial
-  configuration change with a restart, but ADR-0006 is phase 1 only and
-  **later-run-rule** comes after the trial, so no rule judges that
-  change. Say which rule applies, or that it's a project team decision
+  (ADR-0008, *Build constraints*, D6)
 - **founder-review**: ADR-0007, *Stages*, stage 1. First the
   Sheet-sharing check (ADR-0009, D1), before its items; the phone
   location check at the review (ADR-0009, D2). Revisit min instances
@@ -411,8 +392,8 @@ sort them into a section.
   for a revision not seen before, run the gate check against its commit
   (`labels/`, the locked dependencies, the fingerprints). A new revision
   alone isn't a configuration change; a failed check is flagged to the
-  project team the next day (ADR-0007, *Stop Rule*;
-  **mid-trial-config-rule**). With **trial-queries**
+  project team the next day (ADR-0007, *Stop Rule*, and *Amendments*,
+  2026-12-14). With **trial-queries**
 - **trial-start-revision**: note the serving revision in the feedback
   Sheet's trial-start entry. With **staff-trial**
 - **revision-summary**: BASELINES.md gets a summary of the daily revision
@@ -426,10 +407,10 @@ sort them into a section.
   **trial-count-start** and **revision-gate-check**. Open: how the trial
   start and any pauses get into the query (literals at the top of the
   file, a `trial_periods` table, or a local script; Studio can't expand
-  variables); and, with **mid-trial-config-rule**, an ADR-0007
-  question: does an ART number confirmed before the start or during a
-  pause use up its first entry, and does `received_at` or
-  `confirmed_at` decide the window? Before **staff-trial**
+  variables). Decision, for the project team (ADR-0007): does an ART
+  number confirmed before the start or during a pause use up its first
+  entry, and does `received_at` or `confirmed_at` decide the window?
+  Before **staff-trial**
 - **d10-router-wording**: ADR-0008, D10's "no router … until a second
   screen exists" is triggered literally by the capture flow's
   screens; the intent was pages, not states of one flow (an inference).

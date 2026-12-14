@@ -1,6 +1,7 @@
 # ADR-0007: Phase 2 acceptance
 
-- **Status:** Accepted (project team, 2026-11-09)
+- **Status:** Accepted (project team, 2026-11-09); amended 2026-12-14
+  (*Amendments*)
 - **Date:** 2026-11-09
 - **Amends:** ADR-0001, ADR-0002, ADR-0006
 - **Terms:** see `GLOSSARY.md`.
@@ -264,3 +265,13 @@ See *Staff trial* in TODO.md for an up-to-date list.
 - Using results without a person confirming them still needs ADR-0002's
   silent-error bar, whatever phase 3 becomes.
 - ADR-0008 and ADR-0009 depend on *Scope and storage*.
+
+## Amendments
+
+- **2026-12-14:** *Stop Rule*: if the configuration has to change during
+  the trial, the project team decides, case by case, whether the new
+  configuration is fit to restart the count with. No rule judges it:
+  ADR-0006 is phase 1 only, and **later-run-rule** comes after the trial.
+  Rejected: extending ADR-0006 to the trial, and bringing
+  **later-run-rule** forward. A forced change is unlikely, and a rule for
+  it would cost more than the risk.
