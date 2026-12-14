@@ -19,7 +19,6 @@ CLAUDE.md. Phase 1 gate: adr/0002. Baselines and md5 ledgers: evals/BASELINES.md
   section.
 
 ## Next
-- **staff-instructions**
 - **backup-restore**
 - **founder-review**
 
@@ -30,15 +29,8 @@ repeats the gate check: fingerprints, `labels/` unchanged, and the
 `pydantic-ai` and `anthropic` locks (ADR-0007, *Scope and storage*,
 Config; BASELINES.md, *Held-out test set*).
 
-- **staff-instructions**: what the staff member does for upright photos,
-  empty and failed reads, the hand log and the downtime log, a wrong
-  confirm and a failed Sheet write (ADR-0008, D7), and who may upload
-  (ADR-0007, *Stages*). Wording follows the frontend's screens; a
-  change during the trial restarts the count (ADR-0007, *Stop Rule*).
-  Kept next to the feedback Sheet, not in git: the repo is public.
-  Before **founder-review**
 - **backup-restore**: restore one backup before the team trial
-  (ADR-0008, *Build constraints*, D6). After **trial-records**
+  (ADR-0008, *Build constraints*, D6)
 - **founder-review**: ADR-0007, *Stages*, stage 1. First the
   Sheet-sharing check (ADR-0009, D1), before its items; the phone
   location check at the review (ADR-0009, D2). Revisit min instances
