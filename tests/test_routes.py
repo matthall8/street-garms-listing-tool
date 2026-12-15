@@ -207,6 +207,31 @@ def test_with_a_build_the_root_serves_index_html_and_its_assets(make_client, dis
     assert client.get("/assets/index-a1b2c3.js").text == "// built"
 
 
+@pytest.mark.parametrize("path", ["/", "/index.html"])
+def test_with_a_build_the_html_is_revalidated_on_every_load(make_client, dist, path):
+    """Without it a browser caches index.html heuristically, and after a deploy
+    can keep one that names assets the new image no longer has."""
+    response = make_client(dist).get(path)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-cache"
+
+
+@pytest.mark.parametrize("path", ["/", "/index.html"])
+def test_with_a_build_a_revalidation_is_a_304_that_keeps_no_cache(make_client, dist, path):
+    client = make_client(dist)
+    etag = client.get(path).headers["etag"]
+    response = client.get(path, headers={"If-None-Match": etag})
+    assert response.status_code == 304
+    assert response.headers["cache-control"] == "no-cache"
+
+
+def test_with_a_build_a_hashed_asset_has_no_cache_control(make_client, dist):
+    """Its name changes with every build, so heuristic caching is harmless."""
+    response = make_client(dist).get("/assets/index-a1b2c3.js")
+    assert response.status_code == 200
+    assert "cache-control" not in response.headers
+
+
 def test_with_a_build_the_api_routes_match_first(make_client, dist, extract_calls):
     response = make_client(dist).post("/items")
     assert response.status_code == 400
