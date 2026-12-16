@@ -44,7 +44,7 @@ export function PhotoStep({ state, onPhotoAttached }: PhotoStepProps) {
             {state.status === "uploading" && (
                 <>
                     <div className="relative overflow-hidden rounded-2xl bg-neutral-900">
-                        <Photo file={state.photo} alt="Attached photo of the label" />
+                        <Photo file={state.photo} alt="Attached photo of the label" size="strip" />
                         <div className="absolute inset-0 bg-black/40" aria-hidden="true" />
                         <div className="absolute inset-x-3 top-3 h-1 animate-pulse rounded-full bg-brand-green" aria-hidden="true" />
                     </div>
