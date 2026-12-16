@@ -21,7 +21,6 @@ const RETAKE: ConfirmError = { errorMessage: 'Not found.', then: 'retake' }
 
 // One of each state, as the reducer would build it.
 const idle: CaptureState = { status: 'idle' }
-const preview: CaptureState = { status: 'preview', photo: PHOTO }
 const uploading: CaptureState = { status: 'uploading', photo: PHOTO, slow: false }
 const read = (error: ConfirmError | null = null): CaptureState =>
   ({ status: 'read', id: ID, value_shown: VALUE, photo: PHOTO, error })
@@ -41,7 +40,7 @@ const posting: CaptureState = { status: 'posting', id: ID, final_value: VALUE }
 const signedOut: CaptureState = { status: 'signedOut' }
 
 const EVERY_STATE: CaptureState[] = [
-  idle, preview, uploading, read(), editing(), confirming(), empty, timedOut, failed,
+  idle, uploading, read(), editing(), confirming(), empty, timedOut, failed,
   unsupported, downtime, saved, checkSheet(), posting, signedOut,
 ]
 
@@ -67,27 +66,13 @@ it('starts idle with no failures', () => {
 })
 
 describe('photoAttached', () => {
-  it('moves idle to preview holding the same File and keeps the failure count', () => {
+  it('moves idle to uploading with the same File, not yet slow, keeping the count', () => {
     const next = captureReducer(model(idle, 1), { type: 'photoAttached', photo: PHOTO })
-    expect(next).toEqual(model(preview, 1))
-    // The same object, not a copy: Try again re-sends this File.
-    expect(next.state.status === 'preview' && next.state.photo).toBe(PHOTO)
-  })
-
-  it('outside idle, changes nothing', () => {
-    ignoredIn(allBut('idle'), { type: 'photoAttached', photo: PHOTO })
-  })
-})
-
-describe('submitted', () => {
-  it('moves preview to uploading with the same File, not yet slow, keeping the count', () => {
-    const next = captureReducer(model(preview, 1), { type: 'submitted' })
     expect(next).toEqual(model(uploading, 1))
     expect(next.state.status === 'uploading' && next.state.photo).toBe(PHOTO)
   })
-
-  it('outside preview, changes nothing, so a double tap starts one read', () => {
-    ignoredIn(allBut('preview'), { type: 'submitted' })
+  it('outside idle, changes nothing', () => {
+    ignoredIn(allBut('idle'), { type: 'photoAttached', photo: PHOTO })
   })
 })
 
@@ -176,7 +161,6 @@ describe('read failures: the second in a row', () => {
       { type: 'failedResponse' },
       { type: 'reset' },
       { type: 'photoAttached', photo: PHOTO },
-      { type: 'submitted' },
       { type: 'failedResponse' },
     )
     expect(end).toEqual(model(downtime, 2))
@@ -390,7 +374,6 @@ describe('reset (Retake, Next label, Take a new photo)', () => {
 it('never changes the model it is given', () => {
   const actions: CaptureAction[] = [
     { type: 'photoAttached', photo: PHOTO },
-    { type: 'submitted' },
     { type: 'slowTimerFired' },
     { type: 'successfulResponse', id: ID, value_shown: VALUE },
     { type: 'successfulResponse', id: ID, value_shown: null },

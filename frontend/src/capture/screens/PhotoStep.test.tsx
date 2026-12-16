@@ -3,20 +3,19 @@ import { describe, expect, it, vi } from 'vitest'
 import { PhotoStep } from './PhotoStep'
 import type { CaptureState } from '../state'
 
-type StepState = Extract<CaptureState, { status: 'idle' | 'preview' | 'uploading' }>
+type StepState = Extract<CaptureState, { status: 'idle' | 'uploading' }>
 
 const PHOTO = new File(['not a real photo'], 'label.jpg', { type: 'image/jpeg' })
 const UPRIGHT = 'Keep the photo upright, with the label filling the frame.'
 
 const STATES: StepState[] = [
   { status: 'idle' },
-  { status: 'preview', photo: PHOTO },
   { status: 'uploading', photo: PHOTO, slow: false },
   { status: 'uploading', photo: PHOTO, slow: true },
 ]
 
 const renderStep = (state: StepState) => {
-  const callbacks = { onPhotoAttached: vi.fn(), onRetake: vi.fn(), onRead: vi.fn() }
+  const callbacks = { onPhotoAttached: vi.fn() }
   render(<PhotoStep state={state} {...callbacks} />)
   return callbacks
 }
@@ -63,30 +62,6 @@ describe('idle', () => {
   })
 })
 
-describe('preview', () => {
-  it('shows the photo from the state, the check line and Read label', () => {
-    renderStep({ status: 'preview', photo: PHOTO })
-    expect(URL.createObjectURL).toHaveBeenCalledWith(PHOTO)
-    expect(photo()).toHaveAttribute('src', expect.stringMatching(/^blob:/))
-    expect(screen.getByText('Check the label is upright, then read it.')).toBeInTheDocument()
-    expect(screen.queryByLabelText(/open camera/i)).not.toBeInTheDocument()
-  })
-
-  it('Retake calls onRetake', () => {
-    const { onRetake, onRead } = renderStep({ status: 'preview', photo: PHOTO })
-    fireEvent.click(screen.getByRole('button', { name: 'Retake' }))
-    expect(onRetake).toHaveBeenCalledOnce()
-    expect(onRead).not.toHaveBeenCalled()
-  })
-
-  it('Read label calls onRead', () => {
-    const { onRead, onRetake } = renderStep({ status: 'preview', photo: PHOTO })
-    fireEvent.click(screen.getByRole('button', { name: 'Read label' }))
-    expect(onRead).toHaveBeenCalledOnce()
-    expect(onRetake).not.toHaveBeenCalled()
-  })
-})
-
 describe('uploading', () => {
   it('shows the photo and the reading line as a status', () => {
     renderStep({ status: 'uploading', photo: PHOTO, slow: false })
@@ -105,7 +80,7 @@ describe('uploading', () => {
     const button = screen.getByRole('button', { name: 'Reading…' })
     expect(button).toBeDisabled()
     fireEvent.click(button)
-    expect(callbacks.onRead).not.toHaveBeenCalled()
+    expect(callbacks.onPhotoAttached).not.toHaveBeenCalled()
   })
 
   it('offers no way out: no Retake, no camera', () => {

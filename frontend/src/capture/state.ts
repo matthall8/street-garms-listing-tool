@@ -14,7 +14,6 @@ export type ConfirmError = { errorMessage: string; then: "stay" | "nextLabel" | 
 
 export type CaptureState =
   | { status: "idle" }
-  | { status: "preview"; photo: File }
   | { status: "uploading"; photo: File; slow: boolean }
   | { status: "read"; id: ItemId; value_shown: ValueShown; photo: File; error: ConfirmError | null }
   | { status: "editing"; id: ItemId; value_shown: ValueShown; photo: File; draft: string; error: ConfirmError | null }
@@ -30,7 +29,6 @@ export type CaptureState =
   | { status: "signedOut" }
 
 export type CaptureAction =
-  | { type: "submitted" }
   | { type: "photoAttached"; photo: File }
   | { type: "slowTimerFired" }
   | { type: "successfulResponse"; id: ItemCreated["id"]; value_shown: ItemCreated["value_shown"] }
@@ -66,12 +64,7 @@ export function captureReducer(model: CaptureModel, action: CaptureAction): Capt
         if(model.state.status !== "idle") {
             return model
         }
-        return { state: {status: "preview", photo: action.photo}, failureCount: model.failureCount}
-    case 'submitted':
-        if(model.state.status !== "preview") {
-            return model
-        }
-        return {...model, state: {status: "uploading", photo: model.state.photo, slow: false }}
+        return {...model, state: {status: "uploading", photo: action.photo, slow: false }}
     case 'slowTimerFired':
         if(model.state.status !== "uploading") {
             return model

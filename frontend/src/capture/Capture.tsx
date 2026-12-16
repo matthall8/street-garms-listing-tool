@@ -29,8 +29,8 @@ export function Capture() {
         }
     }
 
-    // Read label (from preview) and Try again (from failed or timed out).
-    const startRead = async (action: { type: "submitted" } | { type: "tryAgain" }) => {
+    // A photo attached (from idle) and Try again (from failed or timed out).
+    const startRead = async (action: { type: "photoAttached"; photo: File } | { type: "tryAgain" }) => {
         // Ask the reducer first: if it refuses, send nothing.
         const next = captureReducer(model, action)
         if (next === model || next.state.status !== "uploading") {
@@ -73,14 +73,11 @@ export function Capture() {
 
     switch (model.state.status) {
         case "idle":
-        case "preview":
         case "uploading":
             return (
                 <PhotoStep
                     state={model.state}
-                    onPhotoAttached={(photo) => dispatch({ type: "photoAttached", photo })}
-                    onRetake={() => dispatch({ type: "reset" })}
-                    onRead={() => startRead({ type: "submitted" })}
+                    onPhotoAttached={(photo) => startRead({ type: "photoAttached", photo })}
                 />
             )
         case "read":

@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react"
 type PhotoProps = {
     file: File
     alt: string
-    // full: fills its box's width (preview, reading); strip: a full-width band,
+    // full: fills its box's width (reading); strip: a full-width band,
     // cropped around the centre (confirm); thumbnail: a small square.
     size?: "full" | "strip" | "thumbnail"
 }
