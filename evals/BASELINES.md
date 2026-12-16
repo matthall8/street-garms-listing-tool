@@ -156,6 +156,26 @@ Limitations:
 - Staff took the photos at product intake over 2 weeks, so variety of capture
   is limited.
 
+## Staff trial
+
+**Team trial 2026-12-11 16:00 to 2026-12-16 12:00 GMT, no pauses. Gate:
+passed, 48 of 50 confirmed unchanged (40 to pass); staff sign-off: yes.**
+The phase 2 gate ([ADR-0007](../adr/0007-phase-2-acceptance.md), *Gate*).
+Totals only, here and in any result.
+
+- Count: 48 of the first 50 unique ART numbers confirmed unchanged, 2
+  edited, hand log included. Counted by hand from the feedback Sheet and
+  the hand log; there is no committed query.
+- Edit rate: 2 of 50, 4% (95% Wilson interval 1.1–13.5%). Confirmed
+  unchanged: 96% (86.5–98.9%). Wilson is the method behind ADR-0007's
+  *Stated limits* figure for 40 of 50.
+- Sign-off: yes (ADR-0007, *Gate*, check 2).
+- Not collected (decided 2026-12-16): cost per item, edit rate by format
+  family, retakes, the spot check, downtime, and the summary of the daily
+  revision checks. ADR-0007 lists them under *Reported but not gated*;
+  none of them gates.
+- Limits: ADR-0007, *Stated limits*.
+
 ## Previous baselines
 
 ### 2026-10-08 baseline

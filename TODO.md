@@ -36,14 +36,6 @@ Config; BASELINES.md, *Held-out test set*).
   location check at the review (ADR-0009, D2). Revisit min instances
   (0) against the measured cold start (BASELINES.md, *Deploy
   measurements*). After every item above
-- **staff-trial**: ADR-0007's team trial (*Stages*, *Gate*, *Stop
-  Rule*); what's shown is in *Scope and storage*, Settings for the
-  trial. After **founder-review**
-- **audit-sample**: ADR-0007's single end-of-trial spot check (*Reported
-  but not gated*), reported and not gated. After **staff-trial**
-- **trial-report**: ADR-0007's *Reported but not gated*, totals only in
-  BASELINES.md, plus the gate result and staff sign-off. After
-  **audit-sample**
 - **trial-data-deletion**: delete trial data on the date the project
   team sets at stage 3, check it's gone, and keep what survives a fail:
   anything labelled for the eval set, copied there first, and the
@@ -180,7 +172,7 @@ configuration and can be done during the trial.
   the items left out of the trial's web hardening, and those left out of
   its observability: Sentry and a monitoring ADR amending ADR-0009.
   Revisit before
-  anyone beyond the trial uses the app. The kill switch's manual-entry
+  anyone beyond the trial uses the app: a second user sets it off. The kill switch's manual-entry
   fallback needs rethinking: ADR-0007 makes the Sheet the only place to
   type a number.
 
@@ -396,9 +388,6 @@ sort them into a section.
   2026-12-14). With **trial-queries**
 - **trial-start-revision**: note the serving revision in the feedback
   Sheet's trial-start entry. With **staff-trial**
-- **revision-summary**: BASELINES.md gets a summary of the daily revision
-  checks: each revision's commit and its check result. With
-  **trial-report**
 - **trial-queries**: the counted-item and stop-rule queries (ADR-0008,
   D6) as a committed raw-SQL file, pasted into Cloud SQL Studio, with
   D8's two real-Postgres tests (counted items selected correctly, edit
@@ -446,3 +435,11 @@ sort them into a section.
   *How AI coding agents are used*; that section is now *How it's built*.
   Consider pointing it at `hooks/README.md` instead, so README rewording
   can't break it. Under `.claude/`, so it needs Matt's approval
+- **retention-adr**: amend ADR-0009, D1. The app is still in use after
+  the trial, but every store holding trial data is due for deletion on
+  the date the stage 3 decision sets: decide what's kept and for how
+  long. Holds **trial-data-deletion**
+- **todo-refresh**: *Next* and *Staff trial* lag behind the trial
+  (**backup-restore**, **founder-review**, **trial-queries** and their
+  Inbox companions, and the "After **staff-trial**" pointers). Tidy
+  them on a docs branch
