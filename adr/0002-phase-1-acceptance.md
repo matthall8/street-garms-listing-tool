@@ -1,7 +1,7 @@
 # ADR-0002: Phase 1 acceptance
 
 - **Status:** Accepted; amended 2026-10-28, 2026-10-30, 2026-11-04,
-  2026-11-05, 2026-11-06 and 2026-11-09 (*Amendments*)
+  2026-11-05, 2026-11-06, 2026-11-09 and 2026-12-16 (*Amendments*)
 - **Date:** 2026-10-22
 - **Supersedes:** ADR-0001's launch criteria (*For launch*, under *Success
   criteria*) and, in phase 1, its per-run hard rule (no garment-side newly
@@ -230,3 +230,11 @@ See *After the trial* in TODO.md for an up-to-date list.
   edit rate (GLOSSARY.md). A failed trial's labelled items may join the
   development set; the next development run then needs the grown set's paid
   baseline.
+- **2026-12-16:** *Consequences*' "the user checks the preview" becomes:
+  the user checks the camera's own review screen (Retake / Use Photo). The
+  web UI opens the rear camera directly (`capture="environment"`, no photo
+  library) and reads the photo as soon as it is attached, with no in-app
+  preview. The upright guidance line stays on the camera screen, so the
+  prerequisite in *Consequences* still holds. Rejected: keeping the
+  preview, the extra tap raised in the founder review (ADR-0007, *Stages*,
+  1); keeping the photo library, whose picks have no review screen.

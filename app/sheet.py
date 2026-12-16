@@ -10,6 +10,14 @@ from google.auth.transport.requests import AuthorizedSession
 # Cloud Run asks the metadata server with its own timeout and retries.
 APPEND_TIMEOUT_S = 10
 
+# Columns C to E: the founder's lookups. appendCells picks the row, so a
+# formula can't name it ($B2); each finds its own with INDIRECT and ROW().
+# They read B from the Sheet, so the value is never written into a formula.
+FORMULA_C = """=LET(art, INDIRECT("B"&ROW()), brand, INDIRECT("A"&ROW()), IF(LEN(TRIM(art))>0,IFERROR(VLOOKUP(UPPER(TRIM(art)),'Art Numbers raw'!$A:$D,2,FALSE),IF(LEN(TRIM(brand))>0,IFERROR(VLOOKUP(UPPER(TRIM(brand)),Brands!$A:$B,2,FALSE),""),"")),IF(LEN(TRIM(brand))>0,IFERROR(VLOOKUP(UPPER(TRIM(brand)),Brands!$A:$B,2,FALSE),""),"")))"""
+FORMULA_D = """=LET(art, INDIRECT("B"&ROW()), IF(LEN(TRIM(art))=0,"",IFERROR(VLOOKUP(UPPER(TRIM(art)),'Art Numbers raw'!$A:$D,3,FALSE),"")))"""
+FORMULA_E = """=LET(art, INDIRECT("B"&ROW()), IF(LEN(TRIM(art))=0,"",IFERROR(VLOOKUP(UPPER(TRIM(art)),'Art Numbers raw'!$A:$D,4,FALSE),"")))"""
+
+
 @cache
 def _session() -> AuthorizedSession:
     """Built on first use, never at import: building it looks up credentials."""
@@ -32,7 +40,10 @@ def add_to_sheet(final_value: str) -> None:
                         {
                             "values": [
                                 {},
-                                {"userEnteredValue": {"stringValue": final_value}},  
+                                {"userEnteredValue": {"stringValue": final_value}},
+                                {"userEnteredValue": {"formulaValue": FORMULA_C}},
+                                {"userEnteredValue": {"formulaValue": FORMULA_D}},
+                                {"userEnteredValue": {"formulaValue": FORMULA_E}},
                             ]
                         }
                     ],
@@ -43,4 +54,3 @@ def add_to_sheet(final_value: str) -> None:
     }
     response = session.post(url, json=body, timeout=APPEND_TIMEOUT_S)
     response.raise_for_status()
-    

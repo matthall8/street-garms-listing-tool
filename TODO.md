@@ -443,3 +443,12 @@ sort them into a section.
   (**backup-restore**, **founder-review**, **trial-queries** and their
   Inbox companions, and the "After **staff-trial**" pointers). Tidy
   them on a docs branch
+- **sheet-formulas-check**: after the next deploy, the check in ADR-0008,
+  *Amendments*, 2026-12-16: one append to the real intake tab lands
+  directly under the last row and fills C to E, then is deleted. Append
+  a known catalogue ART number and check C to E show values, not blanks:
+  `IFERROR` in `FORMULA_C` to `FORMULA_E` (`app/sheet.py`) turns a wrong
+  tab name into empty cells, which the unit tests can't see
+- **sheet-hand-check-link**: ADR-0009, *Amendments*, 2026-11-20 links to
+  `deploy/README.md`, *Sheet hand check*, a section that doesn't exist.
+  Fix the link on a docs branch

@@ -5,13 +5,11 @@ import { Photo } from "./Photo"
 import { Button } from "./Button"
 
 type PhotoStepProps = {
-    state: Extract<CaptureState, { status: "idle" | "preview" | "uploading" }>
+    state: Extract<CaptureState, { status: "idle" | "uploading" }>
     onPhotoAttached: (photo: File) => void
-    onRetake: () => void
-    onRead: () => void
 }
 
-export function PhotoStep({ state, onPhotoAttached, onRetake, onRead }: PhotoStepProps) {
+export function PhotoStep({ state, onPhotoAttached }: PhotoStepProps) {
     const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
         const file = event.currentTarget.files?.[0]
         if (file && file.size > 0) {
@@ -40,30 +38,13 @@ export function PhotoStep({ state, onPhotoAttached, onRetake, onRead }: PhotoSte
                     </span>
                     <span className="text-xl font-bold uppercase tracking-wide">Open camera</span>
                     <span className="text-sm text-neutral-400">Tap anywhere in this box</span>
-                    <input name="productImage" type="file" accept="image/*" className="sr-only" onChange={handleChange} />
+                    <input name="productImage" capture="environment" type="file" accept="image/*" className="sr-only" onChange={handleChange} />
                 </label>
-            )}
-            {state.status === "preview" && (
-                <>
-                    <div className="relative overflow-hidden rounded-2xl bg-neutral-900">
-                        <Photo file={state.photo} alt="Attached photo of the label" />
-                        <button
-                            type="button"
-                            onClick={onRetake}
-                            className="absolute bottom-3 left-3 flex items-center gap-2 rounded-full bg-black/80 px-4 py-2 font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                        >
-                            <CameraIcon className="size-4" />
-                            Retake
-                        </button>
-                    </div>
-                    <p>Check the label is upright, then read it.</p>
-                    <Button type="button" onClick={onRead}>Read label</Button>
-                </>
             )}
             {state.status === "uploading" && (
                 <>
                     <div className="relative overflow-hidden rounded-2xl bg-neutral-900">
-                        <Photo file={state.photo} alt="Attached photo of the label" />
+                        <Photo file={state.photo} alt="Attached photo of the label" size="strip" />
                         <div className="absolute inset-0 bg-black/40" aria-hidden="true" />
                         <div className="absolute inset-x-3 top-3 h-1 animate-pulse rounded-full bg-brand-green" aria-hidden="true" />
                     </div>

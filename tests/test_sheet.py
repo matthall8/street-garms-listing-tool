@@ -2,6 +2,7 @@
 credentials are built at import is checked in tests/test_db.py, with the
 other clients."""
 
+import re
 from types import SimpleNamespace
 from unittest import mock
 
@@ -56,6 +57,9 @@ def test_append_sends_one_appendcells_on_the_tab(session):
                                 "values": [
                                     {},
                                     {"userEnteredValue": {"stringValue": LEADING_ZERO}},
+                                    {"userEnteredValue": {"formulaValue": sheet.FORMULA_C}},
+                                    {"userEnteredValue": {"formulaValue": sheet.FORMULA_D}},
+                                    {"userEnteredValue": {"formulaValue": sheet.FORMULA_E}},
                                 ]
                             }
                         ],
@@ -77,6 +81,54 @@ def test_the_value_goes_as_a_string_with_its_leading_zero(session):
     assert list(value) == ["stringValue"]
     assert value["stringValue"] == LEADING_ZERO
     assert value["stringValue"].startswith("0")
+
+
+FORMULAS = [sheet.FORMULA_C, sheet.FORMULA_D, sheet.FORMULA_E]
+
+
+def _cells(session) -> list[dict]:
+    return session.post.call_args.kwargs["json"]["requests"][0]["appendCells"]["rows"][0]["values"]
+
+
+def test_columns_c_to_e_get_the_formulas_as_formulas(session):
+    sheet.add_to_sheet(LEADING_ZERO)
+
+    cells = _cells(session)
+    assert len(cells) == 5, "A empty, B the value, C to E the formulas"
+    assert [cell["userEnteredValue"] for cell in cells[2:]] == [
+        {"formulaValue": formula} for formula in FORMULAS
+    ]
+
+
+def test_the_formulas_never_carry_the_value(session):
+    """They read B from the Sheet, so a value is never turned into formula
+    text: B stays raw text (ADR-0008, D7)."""
+    sheet.add_to_sheet(LEADING_ZERO)
+    first = _cells(session)[2:]
+    sheet.add_to_sheet(s.SPLIT_SI_9)
+    second = _cells(session)[2:]
+
+    assert first == second
+    for cell in first:
+        assert LEADING_ZERO not in cell["userEnteredValue"]["formulaValue"]
+
+
+@pytest.mark.parametrize("formula", FORMULAS, ids=["C", "D", "E"])
+def test_each_formula_reads_its_own_row_and_names_no_fixed_row(formula):
+    """appendCells picks the row, so a formula can't name one: it finds its
+    own with ROW(). A cell reference with a row number, such as $B2, would
+    point every appended row at that one row."""
+    assert formula.startswith('=LET(art, INDIRECT("B"&ROW()), ')
+    assert re.search(r"\$?[A-Z]{1,2}\$?\d+", formula) is None
+
+
+@pytest.mark.parametrize("formula", FORMULAS, ids=["C", "D", "E"])
+def test_each_formula_closes_every_bracket_it_opens(formula):
+    depth = 0
+    for char in formula:
+        depth += (char == "(") - (char == ")")
+        assert depth >= 0, "a bracket closes before it opens"
+    assert depth == 0
 
 
 def test_the_session_has_the_sheets_scope_and_never_refreshes_and_resends(session):

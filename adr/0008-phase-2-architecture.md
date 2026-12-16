@@ -1,6 +1,6 @@
 # ADR-0008: Phase 2 architecture
 
-- **Status:** Accepted; amended 2026-11-14, 2026-11-18, 2026-11-19 (*Amendments*)
+- **Status:** Accepted; amended 2026-11-14, 2026-11-18, 2026-11-19, 2026-12-16 (*Amendments*)
 - **Date:** 2026-11-09
 - **Amends:** CLAUDE.md, *Flow*, *Commands* and *Engineering constraints* (D4,
   D8, D10)
@@ -522,3 +522,15 @@ and TypeScript is a major version behind until typescript-eslint catches up.
   library is added. Rejected: `google-api-python-client` (a heavy new
   dependency, whose timeout is awkward to set through `httplib2`); `gspread`
   (a third-party layer over one call).
+- **2026-12-16:** D7's append also writes columns C to E of the new row: the
+  founder's lookup formulas (`FORMULA_C` to `FORMULA_E` in `app/sheet.py`),
+  so staff no longer fill formulas down, which made `appendCells` write
+  below them. Still one append; A stays empty for staff and B stays the
+  final value as raw text. A formula finds its own row with
+  `INDIRECT("B"&ROW())`, since `appendCells` picks the row, and never
+  contains the value. Rejected: an append, then a second call writing the
+  formulas with the returned row number (a second failure case for D7); an
+  `ARRAYFORMULA` per column in the Sheet's header row (unknown whether its
+  blank results count as data for `appendCells`). Its check, after the
+  next deploy: one append to the real intake tab lands directly under the
+  last row and fills C to E, then is deleted.
