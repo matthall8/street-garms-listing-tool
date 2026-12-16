@@ -1,7 +1,7 @@
 # ADR-0007: Phase 2 acceptance
 
-- **Status:** Accepted (project team, 2026-11-09); amended 2026-12-14
-  (*Amendments*)
+- **Status:** Accepted (project team, 2026-11-09); amended 2026-12-14 and
+  2026-12-16 (*Amendments*)
 - **Date:** 2026-11-09
 - **Amends:** ADR-0001, ADR-0002, ADR-0006
 - **Terms:** see `GLOSSARY.md`.
@@ -275,3 +275,7 @@ See *Staff trial* in TODO.md for an up-to-date list.
   Rejected: extending ADR-0006 to the trial, and bringing
   **later-run-rule** forward. A forced change is unlikely, and a rule for
   it would cost more than the risk.
+- **2026-12-16:** *Reported but not gated*: the team trial reports model
+  cost per item and the edit rate with its 95% range only. Edit rate by
+  format family, retakes, the spot check and downtime are not reported:
+  the project team decided not to collect them, since none of them gates.

@@ -169,7 +169,9 @@ Totals only, here and in any result.
 - Edit rate: 2 of 50, 4% (95% Wilson interval 1.1–13.5%). Confirmed
   unchanged: 96% (86.5–98.9%). Wilson is the method behind ADR-0007's
   *Stated limits* figure for 40 of 50.
-- Cost: 1.5p per item
+- Cost: 1.5p per item, from the Anthropic console.
+- Not reported: edit rate by format family, retakes, the spot check and
+  downtime (ADR-0007, *Amendments*, 2026-12-16).
 - Sign-off: yes (ADR-0007, *Gate*, check 2).
 - Limits: ADR-0007, *Stated limits*.
 

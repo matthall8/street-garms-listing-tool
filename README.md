@@ -7,9 +7,9 @@ Designed and built by Matt Hall.
 Reads the product code from a photo of a Stone Island or C.P. Company label,
 so staff can start a listing by confirming a result instead of typing it.
 
-**Status (11 Dec 2026):** deployed on Google Cloud Run behind sign-in.
-Passed its held-out test (24 of 27 labels read correctly, with 22 needed);
-founder review in progress; the team trial follows.
+**Status (16 Dec 2026):** deployed on Google Cloud Run behind sign-in.
+Passed its held-out test (24 of 27 labels read correctly, with 22 needed)
+and its staff trial (48 of 50 confirmed unchanged, with 40 needed).
 
 **Stack:** Python 3.13, FastAPI, Pydantic AI and Claude; React, TypeScript,
 Vite and Tailwind; Postgres, Cloud Storage and Google Sheets.
@@ -83,10 +83,11 @@ deploy measurements and the sets' limits:
 
 ## Staff trial
 
-The founder review is under way; the team trial, with one staff member,
-follows ([ADR-0007](adr/0007-phase-2-acceptance.md), *Stages*). It passes if
-at least 40 of the first 50 ART numbers are confirmed unchanged and the staff
-member says yes to using it instead of typing them (*Gate*). Results to follow.
+The team trial, with one staff member, passed
+([ADR-0007](adr/0007-phase-2-acceptance.md), *Gate*): 48 of the first 50 ART
+numbers were confirmed unchanged, with 40 needed, and the staff member said
+yes to using it instead of typing them. Results:
+[evals/BASELINES.md](evals/BASELINES.md), *Staff trial*.
 
 ## Limitations
 
