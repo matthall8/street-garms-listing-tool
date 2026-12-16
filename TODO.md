@@ -449,3 +449,6 @@ sort them into a section.
   a known catalogue ART number and check C to E show values, not blanks:
   `IFERROR` in `FORMULA_C` to `FORMULA_E` (`app/sheet.py`) turns a wrong
   tab name into empty cells, which the unit tests can't see
+- **sheet-hand-check-link**: ADR-0009, *Amendments*, 2026-11-20 links to
+  `deploy/README.md`, *Sheet hand check*, a section that doesn't exist.
+  Fix the link on a docs branch
