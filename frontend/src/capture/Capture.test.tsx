@@ -65,7 +65,7 @@ describe('idle', () => {
   it('shows the camera input and no Read label', () => {
     render(<Capture />)
     expect(screen.getByLabelText(/open camera/i)).toHaveAttribute('type', 'file')
-    expect(screen.getByLabelText(/open camera/i)).not.toHaveAttribute('capture')
+    expect(screen.getByLabelText(/open camera/i)).toHaveAttribute('capture', 'environment')
     expect(screen.queryByRole('button', { name: 'Read label' })).not.toBeInTheDocument()
   })
 

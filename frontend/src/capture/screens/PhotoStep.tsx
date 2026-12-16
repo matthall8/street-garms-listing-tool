@@ -40,7 +40,7 @@ export function PhotoStep({ state, onPhotoAttached, onRetake, onRead }: PhotoSte
                     </span>
                     <span className="text-xl font-bold uppercase tracking-wide">Open camera</span>
                     <span className="text-sm text-neutral-400">Tap anywhere in this box</span>
-                    <input name="productImage" type="file" accept="image/*" className="sr-only" onChange={handleChange} />
+                    <input name="productImage" capture="environment" type="file" accept="image/*" className="sr-only" onChange={handleChange} />
                 </label>
             )}
             {state.status === "preview" && (
