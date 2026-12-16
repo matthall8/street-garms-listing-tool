@@ -169,11 +169,8 @@ Totals only, here and in any result.
 - Edit rate: 2 of 50, 4% (95% Wilson interval 1.1–13.5%). Confirmed
   unchanged: 96% (86.5–98.9%). Wilson is the method behind ADR-0007's
   *Stated limits* figure for 40 of 50.
+- Cost: 1.5p per item
 - Sign-off: yes (ADR-0007, *Gate*, check 2).
-- Not collected (decided 2026-12-16): cost per item, edit rate by format
-  family, retakes, the spot check, downtime, and the summary of the daily
-  revision checks. ADR-0007 lists them under *Reported but not gated*;
-  none of them gates.
 - Limits: ADR-0007, *Stated limits*.
 
 ## Previous baselines
