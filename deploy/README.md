@@ -451,9 +451,10 @@ Restores one backup ([ADR-0008](../adr/0008-phase-2-architecture.md),
 *Build constraints*, D6): a point-in-time clone of the instance into a new,
 temporary one, compared with the live instance, then deleted. Never restore
 over the live instance: a restore that goes wrong would overwrite the gate's
-evidence. A point-in-time clone starts from an automated backup and replays
-the write-ahead log up to the chosen time, so it tests both. The same clone,
-at a time before a bad write, is the start of recovering from one.
+evidence. Cloud SQL's point-in-time recovery is a clone at a chosen time,
+always into a new instance (Google's Cloud SQL docs, *Clone instances* and
+*Use point-in-time recovery*). The same clone, at a time before a bad write,
+is the start of recovering from one.
 
 Only the developer runs it, in one sitting, at a quiet moment: no uploads or
 confirms during the run. Under an hour of `db-f1-micro`, a few cents. The
@@ -467,8 +468,8 @@ SQL_INSTANCE="${PROJECT_ID}-pg"
 CLONE="${SQL_INSTANCE}-restore-$(date -u +%Y%m%d%H%M)"
 ```
 
-The date in the clone's name is there because Cloud SQL doesn't reuse a
-deleted instance's name for up to a week.
+The time in the clone's name gives each run a new name, so a rerun never
+asks for a recently deleted instance's name.
 
 1. **Pick T.** In *Cloud SQL Studio*, on the live instance, logged in to
    `listing_tool` as the developer's IAM user:
@@ -502,11 +503,12 @@ deleted instance's name for up to a week.
    `describe` until it prints `RUNNABLE`. The time to a usable instance runs
    from the clone command to `RUNNABLE`.
 
-3. **Turn off what the clone copied.** The clone takes the live instance's
-   settings, and the clone command can't set any of these, so patch them
-   straight away. Backups and their logs are off, so nothing of the clone's
-   outlives it (ADR-0009, D1), and deletion protection is off, so step 7
-   can delete it:
+3. **Turn off what the clone copied.** The clone copies the live instance's
+   settings, flags and database users, and starts its own automated backups;
+   the clone command can't set any of these, so patch them straight away.
+   Backups and their logs are off, so nothing of the clone's outlives it
+   (ADR-0009, D1), and deletion protection is off, so step 7 can delete
+   it:
 
    ```
    gcloud sql instances patch "$CLONE" --project "$PROJECT_ID" --quiet \
