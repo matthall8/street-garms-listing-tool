@@ -481,18 +481,20 @@ asks for a recently deleted instance's name.
    Then:
 
    ```
-   gcloud sql instances get-latest-recovery-time "$SQL_INSTANCE" \
-     --project "$PROJECT_ID" --quiet </dev/null
+   T=$(gcloud sql instances get-latest-recovery-time "$SQL_INSTANCE" \
+     --project "$PROJECT_ID" --quiet --format='value(latestRecoveryTime)' </dev/null)
+   echo "$T"
    ```
 
    T is that latest recovery time, in RFC 3339 UTC, if it is after both
-   maxima; if not, wait a minute and ask again. Filtering on `received_at`
-   alone isn't enough: a confirm after T updates a row received before it.
-   Set `T=<that time>`.
+   maxima; if not, wait a minute and set it again. Filtering on
+   `received_at` alone isn't enough: a confirm after T updates a row
+   received before it.
 
 2. **Clone,** timed:
 
    ```
+   date -u +%H:%M:%S
    time gcloud sql instances clone "$SQL_INSTANCE" "$CLONE" \
      --point-in-time "$T" --project "$PROJECT_ID" --quiet </dev/null
    gcloud sql instances describe "$CLONE" --project "$PROJECT_ID" \
@@ -501,7 +503,8 @@ asks for a recently deleted instance's name.
 
    It waits for the clone. If `gcloud` stops waiting first, repeat the
    `describe` until it prints `RUNNABLE`. The time to a usable instance runs
-   from the clone command to `RUNNABLE`.
+   from the clone command to `RUNNABLE`; T's age is the printed start time
+   less T.
 
 3. **Turn off what the clone copied.** The clone copies the live instance's
    settings, flags and database users, and starts its own automated backups;
