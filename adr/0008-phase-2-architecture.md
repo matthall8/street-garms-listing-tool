@@ -1,6 +1,7 @@
 # ADR-0008: Phase 2 architecture
 
-- **Status:** Accepted; amended 2026-11-14, 2026-11-18, 2026-11-19, 2026-12-16 (*Amendments*)
+- **Status:** Accepted; amended 2026-11-14, 2026-11-18, 2026-11-19, 2026-12-16,
+  2026-12-17 (*Amendments*)
 - **Date:** 2026-11-09
 - **Amends:** CLAUDE.md, *Flow*, *Commands* and *Engineering constraints* (D4,
   D8, D10)
@@ -320,10 +321,10 @@ and TypeScript is a major version behind until typescript-eslint catches up.
   unconfirmed uploads' photos and any phone location data are kept, what logs and
   tracing may record, the limits on what reaches the Sheet, and the Google Cloud
   region.
-- **TODO.md:** **mvp-confirm** (the confirm screen's design and wording),
-  **upright-guidance** (the upright-photo guidance), **web-hardening**, and
-  the app's log lines (`app/logs.py`; each upload's record, `RECORD_FIELDS`
-  in `app/routes.py`).
+- **The build:** the capture screens' design and wording
+  (`frontend/src/capture/`), the upright-photo guidance (`PhotoStep`), the
+  upload checks (`_check_image` in `app/routes.py`), and the app's log lines
+  (`app/logs.py`; each upload's record, `RECORD_FIELDS` in `app/routes.py`).
 
 ## Alternatives considered
 - **D1, AWS ECS Fargate with login at the load balancer:** rejected. More setup
@@ -429,8 +430,7 @@ and TypeScript is a major version behind until typescript-eslint catches up.
 - D2: D2's test runs in the frontend job in `.github/workflows/tests.yml`.
 - D4: CLAUDE.md's web command changes when `app/` moves to FastAPI, and FastAPI
   and its server join the dependencies.
-- D4: the gunicorn lines in TODO.md (**web-hardening**, **docker-image**) need
-  rewording.
+- D4: the image runs uvicorn (`Dockerfile`, `CMD`); gunicorn isn't used.
 - D6: a Postgres driver and the Cloud Storage client join the dependencies, and
   D8 sets where they may be imported.
 - D7: a Google Sheets client joins the dependencies, under the same D8 rule.
@@ -511,10 +511,10 @@ and TypeScript is a major version behind until typescript-eslint catches up.
   review, a confirm sent through the deployed app appends to the real
   Sheet's intake tab, and the row is deleted straight after. It checks what
   the trial will run: the Sheet's sharing, the token's scope, the tab and
-  the column, with a leading-zero value intact. The procedure is in
-  `deploy/README.md`. Rejected: a copy of the real Sheet (its sharing and tab
-  are the copy's, not the trial's); a scratch Sheet (the same, and not the
-  real layout).
+  the column, with a leading-zero value intact (procedure removed from
+  `deploy/README.md` in `71f4edb`). Rejected: a copy of the real Sheet (its
+  sharing and tab are the copy's, not the trial's); a scratch Sheet (the
+  same, and not the real layout).
 - **2026-11-19:** *Consequences*' "D7: a Google Sheets client joins the
   dependencies" becomes: `google-auth`, already locked through
   `google-cloud-storage`, becomes a direct pin, and the app calls the Sheets
@@ -534,3 +534,17 @@ and TypeScript is a major version behind until typescript-eslint catches up.
   blank results count as data for `appendCells`). Its check, after the
   next deploy: one append to the real intake tab lands directly under the
   last row and fills C to E, then is deleted.
+- **2026-12-17:** D10's "a second screen" means a separate page, as
+  intended, not a state of one flow: the capture flow's screens are states
+  of one page (`captureReducer` in `frontend/src/capture/state.ts`), so
+  there is still no router. D5's "the client holds only its ID and its
+  count of failures in a row", and D10's "the client holds only an item ID
+  and a failure count", become: the client holds the item ID and the
+  failure count, and also the chosen photo (shown while confirming, and
+  sent again by Try again), the value shown, the draft, and after the
+  confirm the final value, for display; Post to Sheet sends no value
+  (2026-11-19 entry). The server still works out confirmed unchanged or
+  edited from the stored value shown. D8's real-Postgres tests for counted
+  items and the edit count were not written, because the trial was counted
+  by hand (`evals/BASELINES.md`, *Staff trial*); the second-confirm test
+  exists (`test_a_second_confirm_changes_nothing` in `tests/test_db.py`).
