@@ -523,10 +523,14 @@ asks for a recently deleted instance's name.
 
    ```
    gcloud sql instances patch "$CLONE" --project "$PROJECT_ID" --quiet \
-     --no-backup --no-enable-point-in-time-recovery \
-     --no-retain-backups-on-delete --no-final-backup \
-     --no-deletion-protection </dev/null
+     --no-enable-point-in-time-recovery --no-retain-backups-on-delete \
+     --no-final-backup --no-deletion-protection </dev/null
+   gcloud sql instances patch "$CLONE" --project "$PROJECT_ID" --quiet \
+     --no-backup </dev/null
    ```
+
+   Two patches: `gcloud` refuses `--no-backup` with any point-in-time
+   recovery flag.
 
 4. **Read the clone back:**
 
