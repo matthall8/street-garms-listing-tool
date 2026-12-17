@@ -366,18 +366,8 @@ sort them into a section.
   a known catalogue ART number and check C to E show values, not blanks:
   `IFERROR` in `FORMULA_C` to `FORMULA_E` (`app/sheet.py`) turns a wrong
   tab name into empty cells, which the unit tests can't see
-- **readme-refresh**: a separate README branch. The trial wording (the
-  deployed app still has the catalogue off, so not the past tense), the
-  privacy line (point to ADR-0009, D1, which **retention-adr** may
-  change), the cost-tracking limitation (tokens are logged per upload,
-  `app/routes.py`, `_log_create`; cost isn't worked out), one cost
-  figure with its unit, the system diagram (pipeline flow with the
-  catalogue marked off, or ADR-0008's deployment diagram), the results
-  table's header if the trial becomes a row, where the ADR index lives,
-  the 21% lead, the Florence-2 link (URL, and is it public), the
-  optional model card. **portfolio-docs** shrinks there
 - **baselines-cost-unit**: BASELINES.md's "1.5p per item" doesn't say
-  what it divides by; **readme-refresh**'s cost line needs the answer
+  what it divides by; README.md's cost line (*Results*) needs the answer
 - **cost-capture-stale**: **cost-capture** is partly stale: tokens are
   already logged per upload
 - **freeze-end**. Decision: whether ADR-0007's configuration freeze ends
