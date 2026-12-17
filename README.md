@@ -7,12 +7,16 @@ Designed and built by Matt Hall.
 Reads the product code from a photo of a Stone Island or C.P. Company label,
 so staff can start a listing by confirming a result instead of typing it.
 
-**Status (16 Dec 2026):** deployed on Google Cloud Run behind sign-in.
+**Status (17 Dec 2026):** deployed on Google Cloud Run behind sign-in.
 Passed its held-out test (24 of 27 labels read correctly, with 22 needed)
 and its staff trial (48 of 50 confirmed unchanged, with 40 needed).
 
 **Stack:** Python 3.13, FastAPI, Pydantic AI and Claude; React, TypeScript,
 Vite and Tailwind; Postgres, Cloud Storage and Google Sheets.
+
+**Companion work:** [street-garms-vlm-classification](https://github.com/matthall8/street-garms-vlm-classification),
+a fine-tuned Florence-2 vision-language model for product cataloguing,
+from research to a serverless deployment.
 
 <img src="assets/app-screenshot.png" alt="The tool on a phone: the label photo, the ART number read from it, and Edit or Confirm" width="360">
 
@@ -33,21 +37,31 @@ The model transcribes; code decides; a person confirms.
    guess.
 2. **Parse and check:** deterministic code splits out the base code, decodes
    the season, and looks it up in the catalogue. Anything doubtful is flagged.
-   During the trial the catalogue is off and the flag hidden (see
+   In the deployed app the catalogue is off and the flag hidden (see
    [Limitations](#limitations)).
 3. **Confirm:** staff see the ART number read from the photo and confirm or
    edit it. Only the final value goes into the Google Sheet the listings are
    made from.
 
-Module map: [CLAUDE.md](CLAUDE.md), *Flow*. Terms: [GLOSSARY.md](GLOSSARY.md).
+```
+photo of the label
+  → transcribe    one model call copies the ART line
+  → parse         code splits out the base code and decodes the season
+  → catalogue     code looks up the product (off in the deployed app)
+  → confirm       a person confirms or edits the value
+  → Google Sheet  only the final value
+```
+
+Where it runs: [ADR-0008](adr/0008-phase-2-architecture.md), *Diagram*.
+Terms: [GLOSSARY.md](GLOSSARY.md).
 
 ## Why it's built this way
 
-- **The model doesn't interpret.** When the model was asked to interpret
-  the label's fields, 21% of reads would have gone out wrong with no flag: a
-  replay of the 2026-10-08 development baseline (28 photos of 10 garments,
-  3 reads each; small and in-sample). Moving every judgement into code made
-  errors visible and testable
+- **The model doesn't interpret.** 21% of reads would have gone out wrong
+  with no flag when the model interpreted the label's fields: a replay of
+  the 2026-10-08 development baseline (28 photos of 10 garments, 3 reads
+  each; small and in-sample). Moving every judgement into code made errors
+  visible and testable
   ([ADR-0001](adr/0001-model-vs-code-responsibilities.md), *Evidence*).
 - **Not an agent loop.** One constrained call per photo passed the held-out
   test; a loop would add cost and failure modes.
@@ -59,19 +73,21 @@ Module map: [CLAUDE.md](CLAUDE.md), *Flow*. Terms: [GLOSSARY.md](GLOSSARY.md).
   confirm every result during the trial
   ([ADR-0002](adr/0002-phase-1-acceptance.md)).
 
-Decisions and their reasons: [adr/](adr/).
+Decisions and their reasons: [adr/](adr/README.md).
 
 ## Results
 
-Scored on the ART number's base code, per garment-side (a garment's front or
-back label).
+| date | set | measure | result |
+|---|---|---|---|
+| 2026-10-30 | development set, run 0 | garment-sides with the base code read correctly | 32 of 36 (89%) |
+| 2026-11-06 | held-out set, gate run | garment-sides with the base code read correctly | 24 of 27, with 22 needed: passed |
+| 2026-12-11 to 16 | staff trial, production | unique ART numbers confirmed unchanged | 48 of 50 (96%), with 40 needed: passed |
 
-| date | set | garment-sides correct |
-|---|---|---|
-| 2026-10-30 | development set, run 0 | 32 of 36 (89%) |
-| 2026-11-06 | held-out set, gate run | 24 of 27, with 22 needed: passed |
+The base code is the part of the ART number that identifies the design and
+season; a garment-side is a garment's front or back label.
 
-Each read cost about $0.012 in run 0. On the
+Each item cost about 1.5p in the staff trial
+([evals/BASELINES.md](evals/BASELINES.md), *Staff trial*). On the
 deployed service a read takes 1.4–3.0s on a warm instance (4 test uploads);
 a cold start adds about 13s.
 
@@ -83,10 +99,10 @@ deploy measurements and the sets' limits:
 
 ## Staff trial
 
-The team trial, with one staff member, passed
-([ADR-0007](adr/0007-phase-2-acceptance.md), *Gate*): 48 of the first 50 ART
-numbers were confirmed unchanged, with 40 needed, and the staff member said
-yes to using it instead of typing them. Results:
+The staff member in the trial said yes to using it instead of typing ART
+numbers ([ADR-0007](adr/0007-phase-2-acceptance.md), *Gate*). Staff only
+edit the errors they catch, so the edit rate is a floor on errors
+([ADR-0007](adr/0007-phase-2-acceptance.md), *Stated limits*). Results:
 [evals/BASELINES.md](evals/BASELINES.md), *Staff trial*.
 
 ## Limitations
@@ -101,18 +117,20 @@ Most serious first.
 - **Missed front labels.** In run 0, every miss was a front label read as
   `not_visible`: no code was invented, so each miss failed safely
   ([evals/BASELINES.md](evals/BASELINES.md)).
-- **Catalogue off in the trial.** The trial measures the read alone, as the
-  gate did, so staff confirm a code, not a product ([ADR-0007](adr/0007-phase-2-acceptance.md)).
-- **Operations.** No rate limit and no per-call cost tracking.
+- **Catalogue off in the deployed app.** The staff trial measured the read
+  alone, as the gate did, so staff confirm a code, not a product
+  ([ADR-0007](adr/0007-phase-2-acceptance.md)).
+- **Operations.** No rate limit. Tokens are logged on every upload, but the
+  cost per read isn't worked out from them yet.
 
 ## Privacy and safety
 
 - The catalogue, eval photos and ground truth never enter git; hooks check
   every commit against the real values ([hooks/README.md](hooks/README.md)).
 - The deployed app sits behind Google sign-in, open to named accounts only.
-- Trial records and photos are stored in London and deleted after the trial;
-  each photo is also sent to Anthropic for its read
-  ([ADR-0009](adr/0009-trial-data-and-privacy.md)).
+- Trial records and photos are stored in London; when they're deleted:
+  [ADR-0009](adr/0009-trial-data-and-privacy.md), *D1*. Each photo is also
+  sent to Anthropic for its read.
 
 ## How it's built
 
