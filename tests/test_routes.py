@@ -835,8 +835,8 @@ def test_a_refused_confirm_has_a_fixed_message(client, confirms, result, status,
 
 def test_the_empty_read_refusal_does_not_say_there_is_no_number():
     """ADR-0007, *Scope and storage*: an empty read must not tell staff that
-    no ART number exists; the photo may just not show it. The wording itself
-    is mvp-confirm's."""
+    no ART number exists; the photo may just not show it. The screen's
+    wording is the frontend's (`MessageStep`)."""
     assert "ART number" not in routes.NOTHING_TO_CONFIRM
 
 
@@ -966,7 +966,8 @@ def test_post_to_sheet_ignores_a_value_sent_anyway(client, posts):
 
 
 def test_post_to_sheet_never_refuses_a_second_append(client, posts):
-    """It checks no Sheet state: staff check the Sheet first (mvp-confirm)."""
+    """It checks no Sheet state: staff check the Sheet first (the frontend's
+    check-the-Sheet screen, `MessageStep`)."""
     assert [_post(client).json() for _ in range(2)] == [{"sheet": "sent"}] * 2
     assert posts["appended"] == [STORED, STORED]
 
@@ -1103,7 +1104,8 @@ def test_the_openapi_schema_documents_4xx_and_no_422(client):
 
 
 def test_the_openapi_schema_documents_the_sheet_outcome_on_both_routes(client):
-    """mvp-confirm's types come from this: `sheet` and its three values."""
+    """The frontend's `SheetOutcome` type comes from this: `sheet` and its
+    three values."""
     schema = client.app.openapi()
     for path in ("/items/{item_id}/confirm", "/items/{item_id}/post-to-sheet"):
         (content,) = schema["paths"][path]["post"]["responses"]["200"]["content"].values()

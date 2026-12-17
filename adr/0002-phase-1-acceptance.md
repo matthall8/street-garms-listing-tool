@@ -197,7 +197,7 @@ See *After the trial* in TODO.md for an up-to-date list.
   premise, that the user checks the preview, is false in production.
 - The upright rule relies on the user's check, so capture guidance in the
   web UI asking for an upright photo is a prerequisite for the staff trial
-  (TODO.md, *upright-guidance*). The rest of the guidance (the back tag and its Data
+  (built in the frontend's `PhotoStep`). The rest of the guidance (the back tag and its Data
   Matrix) waits for the 2D-code stage.
 - `evals/README.md`, *Held-out set*: link here for the run limit; the
   `--holdout` flag prints totals only.
