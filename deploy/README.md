@@ -457,10 +457,10 @@ always into a new instance (Google's Cloud SQL docs, *Clone instances* and
 is the start of recovering from one.
 
 Only the developer runs it, in one sitting, at a quiet moment: no uploads or
-confirms during the run. Under an hour of `db-f1-micro`, a few cents. The
-queries print counts, hashes and times only, never a row; report pass/fail
-and timings. `gcloud`'s errors name the signed-in account: mask any output
-before copying it anywhere.
+confirms during the run. About an hour of `db-f1-micro`, most of it the
+clone's creation, a few cents. The queries print counts, hashes and times
+only, never a row; report pass/fail and timings. Mask `gcloud`'s output
+before copying it anywhere (*Running `gcloud` from a script*).
 
 ```
 set -a; . deploy/config.env; set +a
@@ -471,14 +471,15 @@ CLONE="${SQL_INSTANCE}-restore-$(date -u +%Y%m%d%H%M)"
 The time in the clone's name gives each run a new name, so a rerun never
 asks for a recently deleted instance's name.
 
-1. **Pick T.** In *Cloud SQL Studio*, on the live instance, logged in to
-   `listing_tool` as the developer's IAM user:
+1. **Fingerprint the live table, then pick T.** In *Cloud SQL Studio*, on
+   the live instance, logged in to `listing_tool` as the developer's IAM
+   user:
 
    ```sql
-   SELECT max(received_at), max(confirmed_at) FROM items;
+   SELECT count(*), md5(string_agg(t::text, ',' ORDER BY id)), now() FROM items t;
    ```
 
-   Then:
+   Keep the count and md5 for steps 5 and 6. Then:
 
    ```
    T=$(gcloud sql instances get-latest-recovery-time "$SQL_INSTANCE" \
@@ -486,10 +487,11 @@ asks for a recently deleted instance's name.
    echo "$T"
    ```
 
-   T is that latest recovery time, in RFC 3339 UTC, if it is after both
-   maxima; if not, wait a minute and set it again. Filtering on
-   `received_at` alone isn't enough: a confirm after T updates a row
-   received before it.
+   T is that latest recovery time, in RFC 3339 UTC, if it is after the
+   query's `now()`; if not, wait a minute and set it again. The table's
+   timestamps can't stand in for this: a read stamps `received_at` on
+   arrival but writes its row only after the read, up to `TIMEOUT` later,
+   and a confirm updates an older row.
 
 2. **Clone,** timed:
 
@@ -510,9 +512,14 @@ asks for a recently deleted instance's name.
      --project "$PROJECT_ID" --timeout=unlimited --quiet </dev/null
    ```
 
-   The time to a usable instance runs from the clone command to
-   `RUNNABLE`, both `time`s added; T's age is the printed start time less
-   T.
+   The time to a usable instance is the clone operation's start to end:
+
+   ```
+   gcloud sql operations list --instance "$CLONE" --project "$PROJECT_ID" \
+     --format='table(operationType,status,startTime,endTime)' </dev/null
+   ```
+
+   T's age is the printed start time less T.
 
 3. **Turn off what the clone copied.** The clone copies the live instance's
    settings, flags and database users, and starts its own automated backups;
@@ -547,20 +554,21 @@ asks for a recently deleted instance's name.
    instance.
 
 5. **Compare.** In *Cloud SQL Studio*, logged in to `listing_tool` as the
-   developer's IAM user, on the live instance and then on the clone:
+   developer's IAM user, on the clone:
 
    ```sql
    SELECT count(*), md5(string_agg(t::text, ',' ORDER BY id)) FROM items t;
    ```
 
-   Pass: the same count and the same md5 on both. Logging in to the clone
+   Pass: the same count and the same md5 as step 1. Logging in to the clone
    shows the IAM users came across. On the clone, also run section 9's
    grant checks (*Check*, after 4): the runtime account still has exactly
    its table and column grants.
 
-6. **Check nothing was written since T:** step 1's query on the live
-   instance again, both maxima still before T. If one isn't, it's not a
-   fail: delete the clone (step 7) and start again from step 1.
+6. **Check nothing was written during the run:** step 5's query on the
+   live instance, the same count and md5 as step 1. Then the live table
+   was unchanged from step 1 to now, T included. If they differ, it's not
+   a fail: delete the clone (step 7) and start again from step 1.
 
 7. **Delete the clone** in the same session, pass or fail:
 
@@ -571,7 +579,8 @@ asks for a recently deleted instance's name.
 
    The list shows only the live instance.
 
-A count or md5 mismatch is a failed restore: stop and report it. The fix is
+A step 5 mismatch with step 6 unchanged is a failed restore: stop and
+report it. The fix is
 a separate decision. Record the run in `evals/BASELINES.md`, *Deploy
 measurements*: the date, the method, T's age when the clone started, the
 time to `RUNNABLE`, and the match and grants as pass/fail.
