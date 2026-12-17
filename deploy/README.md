@@ -536,7 +536,9 @@ asks for a recently deleted instance's name.
 
    ```
    gcloud sql instances describe "$CLONE" --project "$PROJECT_ID" </dev/null \
-     --format='yaml(region,settings.backupConfiguration.enabled,settings.backupConfiguration.pointInTimeRecoveryEnabled,settings.retainBackupsOnDelete,settings.finalBackupConfig.enabled,settings.deletionProtectionEnabled,settings.connectorEnforcement,settings.databaseFlags)'
+     --format='yaml(settings.backupConfiguration.enabled,settings.backupConfiguration.pointInTimeRecoveryEnabled,settings.retainBackupsOnDelete,settings.finalBackupConfig.enabled,settings.deletionProtectionEnabled,settings.connectorEnforcement,settings.databaseFlags)'
+   gcloud sql instances describe "$CLONE" --project "$PROJECT_ID" \
+     --format='value(region)' </dev/null
    ```
 
    Region `$REGION` (ADR-0009, D6); the five backup and deletion settings
