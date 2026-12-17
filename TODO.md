@@ -102,13 +102,12 @@ what the model sees is one run (*Iterations*).
 - **run-history**: a table at the top of BASELINES.md, one row per run
   (date, the variable changed, tag, fingerprint, base-exact per
   garment-side, guardrail, cost, rule result), linked from README
-- **portfolio-docs**: a model card, an ADR index (0003 and 0004
-  listed as reserved, not yet written), a short note on why
-  the process is heavy, a README line on `/explore` and briefs, and a
-  README section, *How it's operated*, linking provenance, ledgers, the
-  privacy hooks, CI and cost capture. For one line per change, point
-  readers at the PR list or `git log --first-parent --oneline main`
-  (merge commits titled by PR title)
+- **portfolio-docs**: a model card, a short note on why the process is
+  heavy, a README line on `/explore` and briefs, and a README section,
+  *How it's operated*, linking provenance, ledgers, the privacy hooks, CI
+  and cost capture. For one line per change, point readers at the PR list
+  or `git log --first-parent --oneline main` (merge commits titled by PR
+  title)
 - **mlflow-tracking**: log runs to MLflow with cost (**cost-capture**),
   backfilled with run 0 and the replay. Params and metrics only;
   anything else as CLAUDE.md, *Private data never enters git*, allows
