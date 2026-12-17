@@ -14,6 +14,10 @@ and its staff trial (48 of 50 confirmed unchanged, with 40 needed).
 **Stack:** Python 3.13, FastAPI, Pydantic AI and Claude; React, TypeScript,
 Vite and Tailwind; Postgres, Cloud Storage and Google Sheets.
 
+**Companion work:** [street-garms-vlm-classification](https://github.com/matthall8/street-garms-vlm-classification),
+a fine-tuned Florence-2 vision-language model for product cataloguing,
+from research to a serverless deployment.
+
 <img src="assets/app-screenshot.png" alt="The tool on a phone: the label photo, the ART number read from it, and Edit or Confirm" width="360">
 
 
