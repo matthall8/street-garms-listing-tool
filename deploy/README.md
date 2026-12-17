@@ -501,10 +501,18 @@ asks for a recently deleted instance's name.
      --format='value(state)' </dev/null
    ```
 
-   It waits for the clone. If `gcloud` stops waiting first, repeat the
-   `describe` until it prints `RUNNABLE`. The time to a usable instance runs
-   from the clone command to `RUNNABLE`; T's age is the printed start time
-   less T.
+   It waits for the clone, but gives up after 10 minutes, printing an
+   operation ID, while the clone is still `PENDING_CREATE`. Then wait on
+   that operation and `describe` again:
+
+   ```
+   time gcloud sql operations wait <operation ID> \
+     --project "$PROJECT_ID" --timeout=unlimited --quiet </dev/null
+   ```
+
+   The time to a usable instance runs from the clone command to
+   `RUNNABLE`, both `time`s added; T's age is the printed start time less
+   T.
 
 3. **Turn off what the clone copied.** The clone copies the live instance's
    settings, flags and database users, and starts its own automated backups;
