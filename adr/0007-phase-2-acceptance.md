@@ -33,7 +33,7 @@ An empty read (no value to show) is stored and can't be confirmed. Staff get a
 screen offering a retake, and telling them that if the number is visible they
 type it in the Sheet and log it (*How items count*). The screen must not say no
 number exists, because fused and unreadable labels also come back empty. Its
-exact wording belongs to **mvp-confirm** (TODO.md).
+exact wording is the frontend's (`MessageStep`).
 
 Stored per item, so the trial can be judged and traced:
 
@@ -172,7 +172,8 @@ numbers not in the failed trial (the list kept under ADR-0009, D1).
 
 ## How to get there
 
-See *Staff trial* in TODO.md for an up-to-date list.
+Built under ADR-0008 and ADR-0009; the build list was TODO.md's *Staff trial*
+section, deleted once the trial passed (git holds it).
 
 ## Not in scope
 

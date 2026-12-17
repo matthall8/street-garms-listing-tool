@@ -229,8 +229,7 @@ didn't run: list it under Validation gaps with the skip reasons.
   and nothing else about it. If an open `TODO.md` item already covers it,
   write nothing about it and carry on (this PR isn't blocked): that item
   is the fix branch. Do the same for a gap in a privacy check that
-  `README.md`'s *These are pattern matches, not a guarantee* (under
-  *How AI coding agents are used*) already documents.
+  `hooks/README.md`, *Limits*, already documents.
 - If the only fix is a plan change beyond the branch's topic
   (`git log main..HEAD`), as CLAUDE.md's *No plan changes in passing*
   defines it, the fix sentence proposes a separate branch, not an edit.
