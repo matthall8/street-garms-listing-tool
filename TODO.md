@@ -19,7 +19,6 @@ CLAUDE.md. Phase 1 gate: adr/0002. Baselines and md5 ledgers: evals/BASELINES.md
   section.
 
 ## Next
-- **backup-restore**
 - **founder-review**
 
 ## Staff trial
@@ -29,8 +28,6 @@ repeats the gate check: fingerprints, `labels/` unchanged, and the
 `pydantic-ai` and `anthropic` locks (ADR-0007, *Scope and storage*,
 Config; BASELINES.md, *Held-out test set*).
 
-- **backup-restore**: restore one backup before the team trial
-  (ADR-0008, *Build constraints*, D6)
 - **founder-review**: ADR-0007, *Stages*, stage 1. First the
   Sheet-sharing check (ADR-0009, D1), before its items; the phone
   location check at the review (ADR-0009, D2). Revisit min instances
@@ -440,7 +437,7 @@ sort them into a section.
   the date the stage 3 decision sets: decide what's kept and for how
   long. Holds **trial-data-deletion**
 - **todo-refresh**: *Next* and *Staff trial* lag behind the trial
-  (**backup-restore**, **founder-review**, **trial-queries** and their
+  (**founder-review**, **trial-queries** and their
   Inbox companions, and the "After **staff-trial**" pointers). Tidy
   them on a docs branch
 - **sheet-formulas-check**: after the next deploy, the check in ADR-0008,

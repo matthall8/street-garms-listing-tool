@@ -420,3 +420,18 @@ concurrency 1, min instances 0, startup CPU boost on.
 | latency, warm instance | 1.4–3.0s; far inside the 60s model timeout per attempt and `TIMEOUT=900`, so the timeout constants are unchanged |
 | stored | 4 photos as `image/jpeg`, 4 rows |
 | peak memory | 324 MiB, 32% of 1 GiB (1-minute samples, so a shorter spike can be missed) |
+
+**2026-12-17:** **backup-restore**, ADR-0008, D6: a point-in-time clone of
+the instance into a temporary one (`deploy/README.md`, *Restore*), after
+the team trial. Passed.
+
+| measure | value |
+|---|---|
+| T | 8s old when the clone started; about 14h after the latest `received_at` and `confirmed_at` |
+| backup and logs | the instance's latest automated backup ended 2h before its latest write, and the live instance's operations list shows no backup for the clone, so matching rows came from that backup plus the logs |
+| clone command to `RUNNABLE` | about 42 min (operation start to end); `gcloud` stopped waiting at 10 min |
+| clone settings, read back | pass: region, backups, point-in-time recovery, retain on delete, final backup and deletion protection off; connector enforcement and the IAM flag copied from the live instance |
+| `items` count and md5, live vs clone | pass |
+| runtime account's grants on the clone | pass |
+| no write since T (by the latest `received_at` and `confirmed_at`, the check then) | pass |
+| clone deleted, absent from the list | pass |
