@@ -19,44 +19,15 @@ CLAUDE.md. Phase 1 gate: adr/0002. Baselines and md5 ledgers: evals/BASELINES.md
   section.
 
 ## Next
-- **founder-review**
-
-## Staff trial
-Phase 2: the build for ADR-0007's trial, under ADR-0008 and ADR-0009.
-Items are in build order. A branch that adds a Python dependency first
-repeats the gate check: fingerprints, `labels/` unchanged, and the
-`pydantic-ai` and `anthropic` locks (ADR-0007, *Scope and storage*,
-Config; BASELINES.md, *Held-out test set*).
-
-- **founder-review**: ADR-0007, *Stages*, stage 1. First the
-  Sheet-sharing check (ADR-0009, D1), before its items; the phone
-  location check at the review (ADR-0009, D2). Revisit min instances
-  (0) against the measured cold start (BASELINES.md, *Deploy
-  measurements*). After every item above
-- **trial-data-deletion**: delete trial data on the date the project
-  team sets at stage 3, check it's gone, and keep what survives a fail:
-  anything labelled for the eval set, copied there first, and the
-  failed-trial list (ADR-0009, D1). The bucket keeps deleted photos 7
-  days (soft delete), so the empty check allows for them. After
-  **staff-trial**
 
 ## After the trial
 
-On hold until the trial ends: ADR-0007 freezes the configuration, all
-the model sees, for the whole trial (*Scope and storage*, Config). Dev
-grows only on a failed trial, and **grown-baseline** then comes first
-(ADR-0002, *Decision*, "Frozen from 2026-11-04"; its 2026-11-09
-amendment). Any change to what the model sees is one run
-(*Iterations*). **adr-0006-unit**, **one-prompt-definition**,
-**flagged-rename**, **cost-capture** and **spend-cap** don't touch the
-configuration and can be done during the trial.
+On hold until the stage 3 decision (ADR-0007, *Stages*). Any change to
+what the model sees is one run (*Iterations*).
 
 ### Iterations
 
 #### Before the first
-- **grown-baseline**: on a failed trial, a paid run of the accepted
-  configuration on the grown dev set, `--repeat 3`, recorded as the new
-  baseline, not judged (ADR-0002)
 - **margin**. Decision: the dev margin above 80%, informed by how run
   0's out-of-sample photos compare with the rest (BASELINES.md). If it
   becomes a rule, it goes in ADR-0002
@@ -84,8 +55,8 @@ configuration and can be done during the trial.
   `needs_review`, so `evals/README.md` and BASELINES.md describe it
   wrongly in the reports iterations are judged on
 - **later-run-rule**: the run rule for later runs (ADR-0006 revisit),
-  with ADR-0001's per-run rule. After **staff-trial**, before any fix
-  following a fail is tested (ADR-0007)
+  with ADR-0001's per-run rule. Before any later run (ADR-0006 is phase
+  1 only)
 
 #### Before the model comparison
 - **cost-capture**: usage / cost capture in code (SG billing?). Run 0's
@@ -104,28 +75,22 @@ configuration and can be done during the trial.
   wait until every format family is in dev
 - **front-label-location**: a prompt line on where the code sits on a
   front label; every run 0 miss is a front read as `not_visible`
-  (BASELINES.md). After **grown-baseline**: 4 misses can't prove a fix
-- **barcode-guidance**: barcode guidance in the prompt
+  (BASELINES.md). 4 misses can't prove a fix
 - **invented-examples**: replace `ART_PROMPT`'s real examples with
   invented ones: 8–9 characters, one with a leading zero, checked not to
   be catalogue keys or test-set codes (pass/fail, no rows printed). Not
   a gate prerequisite: ADR-0002 leaves out a test garment whose code is
   a prompt example
-- **cheaper-model**: once dev clears 80%, revisit a "no worse" path for
-  a cheaper or faster model (ADR-0006). If you want one, decide its rule
-  before running it: compared against the last model accepted on wins,
-  with **cost-capture** in place
-- **deps-update**, waits until after **staff-trial** (ADR-0007, frozen
-  configuration): move to `pydantic-ai-slim` with only
+- **deps-update**, waits until after the stage 3 decision (ADR-0007,
+  frozen configuration): move to `pydantic-ai-slim` with only
   the Anthropic extra, then upgrade `pydantic-ai` on
   its own, with a replay and a run against the latest baseline
 
 ## Later
 - **feedback-loop**: production photos join an eval set only after
   labelling by eye, independently of the model and of staff
-  edits. Dev is frozen, except a failed trial's labelled items
-  (ADR-0007), so otherwise they go to test or a new set (ADR-0002).
-  After **staff-trial**
+  edits. Dev is frozen, so they go to test or a new set (ADR-0002).
+  After the stage 3 decision
 - **monitoring**: review rate, edit rate, latency, and the
   `not_visible`, catalogue miss and `corrected` rates and format-family
   mix against the current baseline's, once there's traffic. A jump
@@ -290,8 +255,13 @@ a quiet moment.
 - **shared-photo-prep**: the eval harness's `photo_metadata` repeats
   `read_art`'s photo preparation (`upright()`) rather than sharing it. A
   test catches drift, but one function in `labels/` used by both would
-  remove it. After **staff-trial**: the gate check for a new dependency
-  needs `labels/` unchanged (*Staff trial* opener)
+  remove it. After the stage 3 decision: the gate check for a new
+  dependency needs `labels/` unchanged (ADR-0007, frozen configuration)
+- **cheaper-model**: once dev clears 80%, revisit a "no worse" path for
+  a cheaper or faster model (ADR-0006). If you want one, decide its rule
+  before running it: compared against the last model accepted on wins,
+  with **cost-capture** in place
+- **barcode-guidance**: barcode guidance in the prompt
 
 ### Bugs and decisions
 - **season-precedence**. Decision: on an exact catalogue hit the season
@@ -339,18 +309,12 @@ sort them into a section.
 - **brand-code-autofill**. Decision: the app also filling column A,
   "Brand Code", of the Sheet's intake tab. It changes ADR-0007's Sheet
   field (one field, `art_base`), so it's a product decision
-- **adr-0008-consequences-names**: ADR-0008, *Consequences* names
-  a `docker-image` item and gunicorn lines in **web-hardening**; TODO.md has
-  neither. Reword it on a docs branch
-- **after-trial-prune**. Decision: whether to drop *After the trial* items
-  the gate passed without, such as **cheaper-model** and
-  **barcode-guidance**
 - **milestone-section-rule**. Decision: whether TODO.md's "a section is
   named after the milestone it leads to" rule still fits *After the
   trial*, which leads to a pass or a fail, not one milestone
-- **shorten-long-items**: shorten long items outside *Staff trial*
-  (for example **adr-0004**, **claude-md-trim**, **pre-push**), as
-  *Staff trial*'s were
+- **shorten-long-items**: shorten long items (for example
+  **adr-0004**, **claude-md-trim**, **pre-push**), as the trial build's
+  were
 - **saturated-vs-later-run**. Decision: whether **adr-0006-saturated** and
   **later-run-rule**, now both in *Before the first*, overlap
 - **ci-build-from-archive**: CI's `docker` job builds from the working
@@ -373,40 +337,6 @@ sort them into a section.
 - **default-compute-editor**: the default compute service account holds
   project Editor, which reaches the photo bucket through its legacy
   project bindings (ADR-0009, D1). Review both in a separate branch
-- **trial-count-start**: the trial's queries count only rows with
-  `received_at` after the team trial's start, so founder-review and test
-  rows (including the 2026-11-18 deploy check's uploads) don't count. With
-  **trial-queries**
-- **revision-gate-check**: the daily D6 query adds `GROUP BY revision`;
-  for a revision not seen before, run the gate check against its commit
-  (`labels/`, the locked dependencies, the fingerprints). A new revision
-  alone isn't a configuration change; a failed check is flagged to the
-  project team the next day (ADR-0007, *Stop Rule*, and *Amendments*,
-  2026-12-14). With **trial-queries**
-- **trial-start-revision**: note the serving revision in the feedback
-  Sheet's trial-start entry. With **staff-trial**
-- **trial-queries**: the counted-item and stop-rule queries (ADR-0008,
-  D6) as a committed raw-SQL file, pasted into Cloud SQL Studio, with
-  D8's two real-Postgres tests (counted items selected correctly, edit
-  count correct), matching ART numbers with the confirm's comparison, the
-  same SQL expression as `_same_as` in `app/db.py`. Absorbs
-  **trial-count-start** and **revision-gate-check**. Open: how the trial
-  start and any pauses get into the query (literals at the top of the
-  file, a `trial_periods` table, or a local script; Studio can't expand
-  variables). Decision, for the project team (ADR-0007): does an ART
-  number confirmed before the start or during a pause use up its first
-  entry, and does `received_at` or `confirmed_at` decide the window?
-  Before **staff-trial**
-- **d10-router-wording**: ADR-0008, D10's "no router … until a second
-  screen exists" is triggered literally by the capture flow's
-  screens; the intent was pages, not states of one flow (an inference).
-  A clarifying line in ADR-0008, on a docs branch. On the same branch:
-  the pointers in ADR-0002, ADR-0007 and ADR-0008, and the docstrings in
-  `tests/test_routes.py`, to TODO items that are done (the confirm
-  screen, the upright guidance); and ADR-0008, D5 and D10's "the client
-  holds only an item ID and a failure count", now also the chosen photo
-  (for Try again), the value shown and the draft. The server still works
-  out unchanged or edited
 - **prettier**: add Prettier to `frontend/` on its own branch, with its
   format check beside lint in CI
 - **node-stage-buildplatform**: `FROM --platform=$BUILDPLATFORM` for the
@@ -416,10 +346,6 @@ sort them into a section.
   `Read(...)` ask list should cover `deploy/config.env`, now named private
   data, so agents don't read the staff addresses into context. A
   `.claude/` branch
-- **quality-numbers-readers**. Decision: who may read quality numbers
-  mid-trial (review rate, edit rate, empty reads). A project team
-  question under ADR-0007: the edit rate is part of the gate, and
-  ADR-0007 rejects changing the configuration mid-trial
 - **weekly-quality-query**: the review rate isn't stored (`items` holds
   `reading` only), so a weekly query needs a replay through
   `from_reading()`, not SQL; related to **monitoring**
@@ -427,25 +353,17 @@ sort them into a section.
   in
 - **slo-runbook**: an SLO and a runbook for the service; no item had
   them
-- **reviewer-readme-pointer**: `.claude/agents/code-reviewer.md` points
-  to README.md's *These are pattern matches, not a guarantee* under
-  *How AI coding agents are used*; that section is now *How it's built*.
-  Consider pointing it at `hooks/README.md` instead, so README rewording
-  can't break it. Under `.claude/`, so it needs Matt's approval
 - **retention-adr**: amend ADR-0009, D1. The app is still in use after
   the trial, but every store holding trial data is due for deletion on
   the date the stage 3 decision sets: decide what's kept and for how
   long. Holds **trial-data-deletion**
-- **todo-refresh**: *Next* and *Staff trial* lag behind the trial
-  (**founder-review**, **trial-queries** and their
-  Inbox companions, and the "After **staff-trial**" pointers). Tidy
-  them on a docs branch
+- **trial-data-deletion**: delete trial data on the date the project
+  team sets at stage 3, and check it's gone (ADR-0009, D1). The bucket
+  keeps deleted photos 7 days (soft delete), so the empty check allows
+  for them
 - **sheet-formulas-check**: after the next deploy, the check in ADR-0008,
   *Amendments*, 2026-12-16: one append to the real intake tab lands
   directly under the last row and fills C to E, then is deleted. Append
   a known catalogue ART number and check C to E show values, not blanks:
   `IFERROR` in `FORMULA_C` to `FORMULA_E` (`app/sheet.py`) turns a wrong
   tab name into empty cells, which the unit tests can't see
-- **sheet-hand-check-link**: ADR-0009, *Amendments*, 2026-11-20 links to
-  `deploy/README.md`, *Sheet hand check*, a section that doesn't exist.
-  Fix the link on a docs branch
