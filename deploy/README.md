@@ -445,6 +445,118 @@ since a timed-out append may have landed. The log has one line, whose
 If the token lacks the `spreadsheets` scope, stop and ask before any key
 goes into Secret Manager.
 
+## Restore
+
+Restores one backup ([ADR-0008](../adr/0008-phase-2-architecture.md),
+*Build constraints*, D6): a point-in-time clone of the instance into a new,
+temporary one, compared with the live instance, then deleted. Never restore
+over the live instance: a restore that goes wrong would overwrite the gate's
+evidence. A point-in-time clone starts from an automated backup and replays
+the write-ahead log up to the chosen time, so it tests both. The same clone,
+at a time before a bad write, is the start of recovering from one.
+
+Only the developer runs it, in one sitting, at a quiet moment: no uploads or
+confirms during the run. Under an hour of `db-f1-micro`, a few cents. The
+queries print counts, hashes and times only, never a row; report pass/fail
+and timings. `gcloud`'s errors name the signed-in account: mask any output
+before copying it anywhere.
+
+```
+set -a; . deploy/config.env; set +a
+SQL_INSTANCE="${PROJECT_ID}-pg"
+CLONE="${SQL_INSTANCE}-restore-$(date -u +%Y%m%d%H%M)"
+```
+
+The date in the clone's name is there because Cloud SQL doesn't reuse a
+deleted instance's name for up to a week.
+
+1. **Pick T.** In *Cloud SQL Studio*, on the live instance, logged in to
+   `listing_tool` as the developer's IAM user:
+
+   ```sql
+   SELECT max(received_at), max(confirmed_at) FROM items;
+   ```
+
+   Then:
+
+   ```
+   gcloud sql instances get-latest-recovery-time "$SQL_INSTANCE" \
+     --project "$PROJECT_ID" --quiet </dev/null
+   ```
+
+   T is that latest recovery time, in RFC 3339 UTC, if it is after both
+   maxima; if not, wait a minute and ask again. Filtering on `received_at`
+   alone isn't enough: a confirm after T updates a row received before it.
+   Set `T=<that time>`.
+
+2. **Clone,** timed:
+
+   ```
+   time gcloud sql instances clone "$SQL_INSTANCE" "$CLONE" \
+     --point-in-time "$T" --project "$PROJECT_ID" --quiet </dev/null
+   gcloud sql instances describe "$CLONE" --project "$PROJECT_ID" \
+     --format='value(state)' </dev/null
+   ```
+
+   It waits for the clone. If `gcloud` stops waiting first, repeat the
+   `describe` until it prints `RUNNABLE`. The time to a usable instance runs
+   from the clone command to `RUNNABLE`.
+
+3. **Turn off what the clone copied.** The clone takes the live instance's
+   settings, and the clone command can't set any of these, so patch them
+   straight away. Backups and their logs are off, so nothing of the clone's
+   outlives it (ADR-0009, D1), and deletion protection is off, so step 7
+   can delete it:
+
+   ```
+   gcloud sql instances patch "$CLONE" --project "$PROJECT_ID" --quiet \
+     --no-backup --no-enable-point-in-time-recovery \
+     --no-retain-backups-on-delete --no-final-backup \
+     --no-deletion-protection </dev/null
+   ```
+
+4. **Read the clone back:**
+
+   ```
+   gcloud sql instances describe "$CLONE" --project "$PROJECT_ID" </dev/null \
+     --format='yaml(region,settings.backupConfiguration.enabled,settings.backupConfiguration.pointInTimeRecoveryEnabled,settings.retainBackupsOnDelete,settings.finalBackupConfig.enabled,settings.deletionProtectionEnabled,settings.connectorEnforcement,settings.databaseFlags)'
+   ```
+
+   Region `$REGION` (ADR-0009, D6); the five backup and deletion settings
+   `false` (an absent field is `false`); connector enforcement `REQUIRED`
+   and the `cloudsql.iam_authentication` flag `on`, copied from the live
+   instance.
+
+5. **Compare.** In *Cloud SQL Studio*, logged in to `listing_tool` as the
+   developer's IAM user, on the live instance and then on the clone:
+
+   ```sql
+   SELECT count(*), md5(string_agg(t::text, ',' ORDER BY id)) FROM items t;
+   ```
+
+   Pass: the same count and the same md5 on both. Logging in to the clone
+   shows the IAM users came across. On the clone, also run section 9's
+   grant checks (*Check*, after 4): the runtime account still has exactly
+   its table and column grants.
+
+6. **Check nothing was written since T:** step 1's query on the live
+   instance again, both maxima still before T. If one isn't, it's not a
+   fail: delete the clone (step 7) and start again from step 1.
+
+7. **Delete the clone** in the same session, pass or fail:
+
+   ```
+   gcloud sql instances delete "$CLONE" --project "$PROJECT_ID" --quiet </dev/null
+   gcloud sql instances list --project "$PROJECT_ID" --format='value(name)' </dev/null
+   ```
+
+   The list shows only the live instance.
+
+A count or md5 mismatch is a failed restore: stop and report it. The fix is
+a separate decision. Record the run in `evals/BASELINES.md`, *Deploy
+measurements*: the date, the method, T's age when the clone started, the
+time to `RUNNABLE`, and the match and grants as pass/fail.
+
 ## Running `gcloud` from a script
 
 - Pass `--quiet` and give it no stdin (`</dev/null`). Otherwise a prompt, such
