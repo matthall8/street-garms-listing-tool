@@ -207,8 +207,6 @@ a quiet moment.
   drop them or name their source; move the eval-run working rules to
   `evals/README.md`; point the code-shaped allowlist at
   `PATTERN_EXEMPT_*` rather than restating it
-- **cli-errors**: `cli()` in `main.py` prints a traceback on an API
-  failure; `capture()` in `app/routes.py` already handles it
 - **harness-types**: `get_art_number_reading` guesses the image type
   itself, not through `ACCEPTED`. A HEIC in the manifest would fail at
   the API

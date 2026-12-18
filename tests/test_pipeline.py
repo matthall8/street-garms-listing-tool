@@ -8,8 +8,11 @@ would have no effect.
 """
 
 from dataclasses import asdict
+from io import BytesIO
 
 import pytest
+from PIL import Image
+from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.usage import RunUsage
 
 from labels import pipeline
@@ -406,6 +409,50 @@ class TestUnsupportedType:
         assert exit_.value.code == 2
         assert "Unsupported image type: image/heic" in capsys.readouterr().err
         assert sent == []
+
+
+class TestCliErrors:
+    """A missing key or a failed call ends the CLI with a message, not a traceback."""
+
+    @pytest.fixture
+    def cli(self, tmp_path, monkeypatch):
+        import main
+
+        path = (tmp_path / "label").with_suffix(".png")
+        out = BytesIO()
+        Image.new("RGB", (8, 8), (255, 255, 255)).save(out, format="PNG")
+        path.write_bytes(out.getvalue())
+        monkeypatch.setattr(main, "load_dotenv", lambda *args, **kwargs: False)
+        monkeypatch.setattr("sys.argv", ["main.py", str(path)])
+        return main.cli
+
+    def test_a_missing_key_exits_with_a_message(self, cli, monkeypatch, capsys):
+        from labels import transcribe as T
+
+        monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+        T.get_art_agent.cache_clear()
+        try:
+            with pytest.raises(SystemExit) as exit_:
+                cli()
+        finally:
+            T.get_art_agent.cache_clear()
+        out, err = capsys.readouterr()
+        assert exit_.value.code == 1
+        assert "could not read the label: UserError: " in err
+        assert "ANTHROPIC_API_KEY" in err
+        assert "Traceback" not in err and out == ""
+
+    def test_a_failed_call_exits_with_a_message(self, cli, monkeypatch, capsys):
+        def fail(art):
+            raise ModelHTTPError(503, "test-model", "overloaded")
+
+        monkeypatch.setattr(pipeline, "transcribe", fail)
+        with pytest.raises(SystemExit) as exit_:
+            cli()
+        out, err = capsys.readouterr()
+        assert exit_.value.code == 1
+        assert "could not read the label: ModelHTTPError: status_code: 503" in err
+        assert "Traceback" not in err and out == ""
 
 
 # ---------------------------------------------------------------------------
