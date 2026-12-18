@@ -273,9 +273,6 @@ a quiet moment.
 - **season-triage**: 70 parser/catalogue season disagreements,
   untriaged (`tests/report_art_number.py`): spot-check ten for parser
   bug vs catalogue typo
-- **season-tables**: `SI_SEASON` and `CP_MODERN_SEASON` are built by a
-  comprehension over a range at import, the formula CLAUDE.md forbids.
-  Write both as literal dicts; no change in behaviour
 
 ### Out of phase 1
 - **data-matrix**: Data Matrix ADR (new number; 0002 is taken) and
