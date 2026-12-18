@@ -54,6 +54,11 @@ def normalise(art_number: str | None) -> str:
     return "".join((art_number or "").split()).upper()
 
 def variants(art_number: str) -> list[str]:
+    """Every single-character swap of a confusable character (CONFUSIONS).
+
+    One swap per variant, in position order, on the normalised number; the
+    number itself isn't included. Doesn't look at the catalogue.
+    """
     clean_art_number = normalise(art_number)
     candidates = []
     for i, ch in enumerate(clean_art_number):
@@ -77,6 +82,18 @@ def product_name(art_number: str | None) -> str | None:
     return (row or {}).get("Product Name") or None
 
 def resolve(art_raw, art_legible=None) -> Resolution:
+    """Find the catalogue row for a read ART number.
+
+    - `no_art_number`: the read is `not_visible` or `illegible`, or empty.
+    - `exact`: the normalised number is a catalogue key.
+    - `corrected`: exactly one variant() is a key; `matched_art` is that
+      variant, a substitution the caller must surface.
+    - `ambiguous`: more than one variant() is a key; their rows are the
+      `candidates`.
+    - `miss`: neither the number nor any variant is a key.
+
+    Only `exact` is confident.
+    """
     if art_legible in ("not_visible", "illegible") or not art_raw:
         return Resolution(status="no_art_number")
 
