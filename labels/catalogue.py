@@ -21,9 +21,9 @@ CONFUSIONS = {
 
 @dataclass
 class Resolution:
-    status: Literal["exact", "corrected", "ambiguous", "miss", "no_art_number"]
+    status: Literal["exact", "corrected", "ambiguous", "no_key", "no_art_number"]
     row: dict | None = None           
-    matched_art: str | None = None   
+    resolved_key: str | None = None   
     candidates: list[dict] = field(default_factory=list)   
 
     @property
@@ -86,11 +86,11 @@ def resolve(art_raw, art_legible=None) -> Resolution:
 
     - `no_art_number`: the read is `not_visible` or `illegible`, or empty.
     - `exact`: the normalised number is a catalogue key.
-    - `corrected`: exactly one variant() is a key; `matched_art` is that
+    - `corrected`: exactly one variant() is a key; `resolved_key` is that
       variant, a substitution the caller must surface.
     - `ambiguous`: more than one variant() is a key; their rows are the
       `candidates`.
-    - `miss`: neither the number nor any variant is a key.
+    - `no_key`: neither the number nor any variant is a key.
 
     Only `exact` is confident.
     """
@@ -98,7 +98,7 @@ def resolve(art_raw, art_legible=None) -> Resolution:
         return Resolution(status="no_art_number")
 
     if row := art_lookup(art_raw):
-        return Resolution(status="exact",row=row,matched_art=row['ART'])
+        return Resolution(status="exact",row=row,resolved_key=row['ART'])
 
     hits = {}
     for v in variants(art_raw):
@@ -107,15 +107,15 @@ def resolve(art_raw, art_legible=None) -> Resolution:
             hits[v] = row
 
     if len(hits) == 1:
-        matched_art = list(hits)[0]
-        return Resolution(status="corrected", row=hits[matched_art], matched_art=matched_art)
+        resolved_key = list(hits)[0]
+        return Resolution(status="corrected", row=hits[resolved_key], resolved_key=resolved_key)
 
     if len(hits) > 1:
         # Rows, not codes — a human choosing between near-identical numbers
         # needs the product names to tell them apart.
         return Resolution(status="ambiguous", candidates=list(hits.values()))
 
-    return Resolution(status="miss")
+    return Resolution(status="no_key")
 
 if __name__ == "__main__":
     catalogue = load_catalogue()

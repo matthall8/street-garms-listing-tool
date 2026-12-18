@@ -103,7 +103,7 @@ class TestNeedsReview:
         flagging every one would make the flag meaningless."""
         missing = clean_code[:-1] + ("Z" if clean_code[-1] != "Z" else "Y")
         result = run(missing)
-        assert result.catalogue_match == "miss"
+        assert result.catalogue_match == "no_key"
         assert result.needs_review is False
 
 
@@ -142,7 +142,7 @@ class TestNeedsReviewSynthetic:
         """The baseline. If this flags, every other test here is meaningless."""
         result = run(code)
 
-        assert result.matched_art == code
+        assert result.resolved_key == code
         assert result.catalogue_match == "exact"
         assert result.legibility == "clear"
         assert result.all_reads == []
@@ -206,7 +206,7 @@ class TestNeedsReviewSynthetic:
         result = run(s.GATE_CORRECTED_READ)
 
         assert result.catalogue_match == "corrected"
-        assert result.matched_art == s.GATE_CORRECTED_KEY
+        assert result.resolved_key == s.GATE_CORRECTED_KEY
         assert result.product_name == "GATE_CORRECTED_KEY"
         assert result.flags == []
         assert result.year is not None
@@ -218,7 +218,7 @@ class TestNeedsReviewSynthetic:
         result = run(s.GATE_AMBIGUOUS_READ)
 
         assert result.catalogue_match == "ambiguous"
-        assert result.matched_art is None
+        assert result.resolved_key is None
         assert result.flags == []
         assert result.year is not None
         assert result.needs_review is True
@@ -229,7 +229,7 @@ class TestNeedsReviewSynthetic:
         that rule changes this test."""
         result = run(s.GATE_MISS)
 
-        assert result.catalogue_match == "miss"
+        assert result.catalogue_match == "no_key"
         assert result.product_name is None
         assert result.flags == []
         assert result.year is not None
@@ -254,7 +254,7 @@ class TestNeedsReviewSynthetic:
         result = run(s.GATE_UNREADABLE_MARK)
 
         assert result.legibility == "clear"
-        assert result.catalogue_match == "miss"
+        assert result.catalogue_match == "no_key"
         assert result.flags == ["question_mark"]
         assert result.needs_review is True
 
@@ -269,22 +269,22 @@ class TestCatalogueWiring:
         result = run(clean_code)
         assert result.catalogue_match == "exact"
         assert result.product_name == catalogue[clean_code]["Product Name"]
-        assert result.matched_art == clean_code
+        assert result.resolved_key == clean_code
 
     def test_correction_reports_both_codes(self, run, misread_pair, catalogue):
         misread, real = misread_pair
         result = run(misread)
         assert result.art_number_raw == misread
-        assert result.matched_art == real
-        assert result.matched_art != result.art_number_raw
+        assert result.resolved_key == real
+        assert result.resolved_key != result.art_number_raw
         assert result.product_name == catalogue[real]["Product Name"]
 
     def test_miss_has_no_name_and_does_not_raise(self, run, clean_code):
         missing = clean_code[:-1] + ("Z" if clean_code[-1] != "Z" else "Y")
         result = run(missing)
-        assert result.catalogue_match == "miss"
+        assert result.catalogue_match == "no_key"
         assert result.product_name is None
-        assert result.matched_art is None
+        assert result.resolved_key is None
 
     @pytest.mark.parametrize("legibility", ["not_visible", "illegible"])
     def test_unusable_read_skips_the_catalogue(self, run, clean_code, legibility):
@@ -492,7 +492,7 @@ class TestFromReading:
         ),
         pytest.param(
             ArtNumberReading(art_number_raw=s.GATE_MISS, art_legible="clear"),
-            "miss", False, id="miss",
+            "no_key", False, id="no_key",
         ),
         pytest.param(
             ArtNumberReading(art_legible="not_visible"),
@@ -577,7 +577,7 @@ class TestSplitWiring:
         assert result.art_number_raw == line
         assert result.art_base == base
         assert result.catalogue_match == "exact"
-        assert result.matched_art == base
+        assert result.resolved_key == base
         assert result.decoded == parse(base).label
         assert result.year == parse(base).year
         assert result.flags == []
@@ -630,7 +630,7 @@ class TestSplitWiring:
 
         assert result.art_base is None
         assert result.catalogue_match == "exact"
-        assert result.matched_art == candidate
+        assert result.resolved_key == candidate
         assert problem in result.flags
         assert result.needs_review is True
 
@@ -653,5 +653,5 @@ class TestSplitWiring:
         assert result.art_base == s.GATE_CP_ZERO_FOR_O
         assert parse(s.GATE_CP_ZERO_FOR_O).format is None
         assert result.catalogue_match == "corrected"
-        assert result.matched_art == s.GATE_CP_MODERN
+        assert result.resolved_key == s.GATE_CP_MODERN
         assert result.needs_review is True

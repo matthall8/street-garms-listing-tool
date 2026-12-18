@@ -68,7 +68,7 @@ class TestResolveExact:
         r = resolve(a_code)
         assert r.status == "exact"
         assert r.row is catalogue[a_code]
-        assert r.matched_art == a_code
+        assert r.resolved_key == a_code
 
     def test_exact_is_confident(self, a_code):
         assert resolve(a_code).confident
@@ -83,7 +83,7 @@ class TestResolveExact:
 class TestResolveMiss:
     def test_unknown_code_is_a_miss(self):
         r = resolve("ZZZZZZZZZ")
-        assert r.status == "miss"
+        assert r.status == "no_key"
         assert r.row is None
         assert r.product_name is None
 
@@ -92,7 +92,7 @@ class TestResolveMiss:
 
     def test_partial_read_with_wildcards_misses(self):
         """'?' is not a confusable character, so no variant can ever match."""
-        assert resolve("05CMSH02?A").status == "miss"
+        assert resolve("05CMSH02?A").status == "no_key"
 
 
 def corrupt(code: str) -> list[str]:
@@ -114,7 +114,7 @@ class TestResolveCorrected:
 
         r = resolve(misread)
         assert r.status == "corrected"
-        assert r.matched_art == code
+        assert r.resolved_key == code
         assert r.row is catalogue[code]
 
     def test_corrected_is_not_confident(self, catalogue):
@@ -186,11 +186,11 @@ class TestCorrectionSafety:
                     # correction failure — resolve() was never asked to guess.
                     exact += 1
                 elif r.status == "corrected":
-                    if r.matched_art == code:
+                    if r.resolved_key == code:
                         recovered += 1
                     else:
                         wrong += 1
-                        wrong_examples.append((code, misread, r.matched_art))
+                        wrong_examples.append((code, misread, r.resolved_key))
                 elif r.status == "ambiguous":
                     ambiguous += 1
                 else:

@@ -70,5 +70,5 @@ class Extraction:
     all_reads: list
     flags: list
     catalogue_match: str
-    matched_art: str | None
+    resolved_key: str | None
     needs_review: bool

@@ -45,8 +45,8 @@ under a different product name may be exceptions.
 | bare key | An `art_base` alone. |
 | compound key | An `art_base` plus a suffix, *separated* (`<base>/<suffix>`) or *fused* (`<base><suffix>`). Fused keys aren't separated, because a fused suffix may not be an `art_suffix` (ADR-0003). |
 | confusion pair | Characters a misread swaps, such as `0`/`O`; listed in `CONFUSIONS` in `labels/catalogue.py`. |
-| `resolved_key` | The key a lookup resolved to. *(not in code yet: `matched_art`)* |
-| catalogue outcome | `Resolution.status`: `exact`, `corrected` (one confusion-pair swap from one key), `ambiguous` (from several), `no_key` *(not in code yet: `miss`)* or `no_art_number`. Only `exact` is confident; `corrected` and `ambiguous` flag, `no_key` deliberately doesn't. Looked up: the `art_base`, or a candidate when the split fails (ADR-0005). A design catalogued only under compound keys is `no_key`: a known gap, for ADR-0003. |
+| `resolved_key` | The key a lookup resolved to. |
+| catalogue outcome | `Resolution.status`: `exact`, `corrected` (one confusion-pair swap from one key), `ambiguous` (from several), `no_key` or `no_art_number`. Only `exact` is confident; `corrected` and `ambiguous` flag, `no_key` deliberately doesn't. Looked up: the `art_base`, or a candidate when the split fails (ADR-0005). A design catalogued only under compound keys is `no_key`: a known gap, for ADR-0003. |
 
 ## Review
 

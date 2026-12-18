@@ -143,8 +143,8 @@ flags, the catalogue lookup or unconfirmed results come into scope, or for
 a quiet moment.
 
 - **split-steps-4-5**: split steps 4 (product decisions, one per branch)
-  and 5 (renames, including `matched_art` → `resolved_key`, `miss` →
-  `no_key`; GLOSSARY.md, *Renamed*)
+  and 5 (renames; `matched_art` → `resolved_key` and `miss` → `no_key`
+  are done; GLOSSARY.md, *Renamed*)
 - **flag-scorer**: per read, flagged and silent error (wrong and not
   flagged); per garment-side, silent error if any read is, unflagged if
   2 of 3 reads are correct and unflagged. Prints correct/wrong ×

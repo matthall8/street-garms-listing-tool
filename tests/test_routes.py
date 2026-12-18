@@ -121,8 +121,8 @@ def _extraction(source: str) -> Extraction:
         legibility="clear",
         all_reads=[],
         flags=[],
-        catalogue_match="miss",
-        matched_art=None,
+        catalogue_match="no_key",
+        resolved_key=None,
         needs_review=False,
     )
 
