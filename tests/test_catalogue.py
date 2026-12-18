@@ -75,7 +75,8 @@ class TestArtLookup:
 class TestProductName:
     def test_matches_the_row(self, catalogue):
         wrong = [
-            k for k, row in catalogue.items()
+            k
+            for k, row in catalogue.items()
             if product_name(k) != (row.get("Product Name") or None)
         ]
         assert not wrong, f"{len(wrong)} names did not match"

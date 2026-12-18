@@ -40,9 +40,20 @@ from labels import transcribe
 from labels.schemas import ArtNumberReading
 from tests import synthetic as s
 
-RIGHT, WRONG = s.SPLIT_SI_9, s.SPLIT_SI_8   # reads of a held-out photo whose base is RIGHT
+RIGHT, WRONG = (
+    s.SPLIT_SI_9,
+    s.SPLIT_SI_8,
+)  # reads of a held-out photo whose base is RIGHT
 DEV_BASE = s.SPLIT_SI_ALPHA
-COLUMNS = ["id", "photo", "garment", "side", "expected_art_number", "expected_art_base", "note"]
+COLUMNS = [
+    "id",
+    "photo",
+    "garment",
+    "side",
+    "expected_art_number",
+    "expected_art_base",
+    "note",
+]
 SUFFIX = Path(s.HOLDOUT_PHOTO).suffix
 # What a fake read does: a raw line read, None for a timeout (no answer), or
 # an exception to raise
@@ -53,17 +64,33 @@ REFUSAL = ContentFilterError("Content filter triggered.")
 
 def side_row(i: int, **cells: str) -> dict:
     """One held-out garment-side, its own garment, labelled RIGHT."""
-    return {"id": f"hid-{i:02d}", "photo": f"{s.HOLDOUT_PHOTO_STEM}_{i:02d}{SUFFIX}",
-            "garment": f"hgarm-{i:02d}", "side": "front", "expected_art_number": "",
-            "expected_art_base": RIGHT, "note": "", **cells}
+    return {
+        "id": f"hid-{i:02d}",
+        "photo": f"{s.HOLDOUT_PHOTO_STEM}_{i:02d}{SUFFIX}",
+        "garment": f"hgarm-{i:02d}",
+        "side": "front",
+        "expected_art_number": "",
+        "expected_art_base": RIGHT,
+        "note": "",
+        **cells,
+    }
 
 
 def held_out(n: int = 15) -> list[dict]:
     return [side_row(i) for i in range(1, n + 1)]
 
 
-DEV_ROWS = [{"id": "p1", "photo": s.PHOTO, "garment": "g1", "side": "back",
-             "expected_art_number": "", "expected_art_base": DEV_BASE, "note": ""}]
+DEV_ROWS = [
+    {
+        "id": "p1",
+        "photo": s.PHOTO,
+        "garment": "g1",
+        "side": "back",
+        "expected_art_number": "",
+        "expected_art_base": DEV_BASE,
+        "note": "",
+    }
+]
 
 
 def write_csv(path: Path, rows: list[dict]) -> None:
@@ -75,8 +102,10 @@ def write_csv(path: Path, rows: list[dict]) -> None:
 
 
 def ledger(md5: str) -> str:
-    return ("| date | holdout md5 | what changed |\n|---|---|---|\n"
-            f"| 2026-11-07 | `{md5}` | frozen |\n")
+    return (
+        "| date | holdout md5 | what changed |\n|---|---|---|\n"
+        f"| 2026-11-07 | `{md5}` | frozen |\n"
+    )
 
 
 class HoldoutSet:
@@ -87,8 +116,13 @@ class HoldoutSet:
         self.manifest = root / "holdout" / "manifest.csv"
         self.photos = root / "holdout" / "photos"
 
-    def write(self, rows: list[dict] | None = None, dev: list[dict] | None = DEV_ROWS,
-              missing: tuple[str, ...] = (), ledger_md5: str | None = "match") -> list[dict]:
+    def write(
+        self,
+        rows: list[dict] | None = None,
+        dev: list[dict] | None = DEV_ROWS,
+        missing: tuple[str, ...] = (),
+        ledger_md5: str | None = "match",
+    ) -> list[dict]:
         """`missing` names photos left off disk; `ledger_md5` "match" records
         the manifest's own md5, None writes no BASELINES.md."""
         rows = held_out() if rows is None else rows
@@ -103,8 +137,11 @@ class HoldoutSet:
             for r in dev:
                 (self.root / "photos" / r["photo"]).write_bytes(b"dev photo")
         if ledger_md5 is not None:
-            md5 = (hashlib.md5(self.manifest.read_bytes()).hexdigest()
-                   if ledger_md5 == "match" else ledger_md5)
+            md5 = (
+                hashlib.md5(self.manifest.read_bytes()).hexdigest()
+                if ledger_md5 == "match"
+                else ledger_md5
+            )
             (self.root / "BASELINES.md").write_text(ledger(md5), encoding="utf-8")
         return rows
 
@@ -122,11 +159,15 @@ def holdout(tmp_path, monkeypatch):
     """The harness's paths and git, patched on the module, so main() runs end
     to end under tmp_path: a clean tree whose HEAD carries a tag."""
     monkeypatch.setattr("dotenv.load_dotenv", lambda *args, **kwargs: False)
-    for name, path in [("EVALS", tmp_path), ("MANIFEST", tmp_path / "manifest.csv"),
-                       ("PHOTOS", tmp_path / "photos"), ("RESULTS", tmp_path / "results"),
-                       ("BASELINES", tmp_path / "BASELINES.md"),
-                       ("HOLDOUT_MANIFEST", tmp_path / "holdout" / "manifest.csv"),
-                       ("HOLDOUT_PHOTOS", tmp_path / "holdout" / "photos")]:
+    for name, path in [
+        ("EVALS", tmp_path),
+        ("MANIFEST", tmp_path / "manifest.csv"),
+        ("PHOTOS", tmp_path / "photos"),
+        ("RESULTS", tmp_path / "results"),
+        ("BASELINES", tmp_path / "BASELINES.md"),
+        ("HOLDOUT_MANIFEST", tmp_path / "holdout" / "manifest.csv"),
+        ("HOLDOUT_PHOTOS", tmp_path / "holdout" / "photos"),
+    ]:
         monkeypatch.setattr(eval_transcription, name, path)
     git(monkeypatch)
     return HoldoutSet(tmp_path, monkeypatch)
@@ -139,12 +180,14 @@ def git(monkeypatch, status: str = "", tag: str = "gate-1") -> None:
         if args[0] == "tag":
             return tag
         return "abc1234"
+
     monkeypatch.setattr(eval_transcription, "git", fake)
 
 
 def no_api(monkeypatch):
     def fail(*_, **__):
         raise AssertionError("the run should have stopped before reading")
+
     monkeypatch.setattr(eval_transcription, "get_art_number_reading", fail)
 
 
@@ -173,8 +216,13 @@ def values_of(rows: list[dict]) -> list[str]:
     """Everything per photo that must never be printed."""
     values = [RIGHT, WRONG, DEV_BASE, s.PHOTO, Path(s.PHOTO).stem]
     for r in rows:
-        values += [r["id"], r["photo"], Path(r["photo"]).stem, r["garment"],
-                   r["expected_art_base"]]
+        values += [
+            r["id"],
+            r["photo"],
+            Path(r["photo"]).stem,
+            r["garment"],
+            r["expected_art_base"],
+        ]
     return [v for v in values if v]
 
 
@@ -238,7 +286,9 @@ class TestHeldOutOnly:
         seen = fake_reads(monkeypatch, {r["photo"]: [RIGHT] * 3 for r in rows})
         assert holdout.run("--model", "test") == 0
         report, _ = holdout.saved()
-        assert sorted({photo_of(c) for c in report.cases}) == sorted(r["photo"] for r in rows)
+        assert sorted({photo_of(c) for c in report.cases}) == sorted(
+            r["photo"] for r in rows
+        )
         assert len(seen) == 45
         assert {p.parent for p in seen} == {holdout.photos}
         assert all(p.name != s.PHOTO for p in seen)
@@ -250,8 +300,14 @@ class TestHeldOutOnly:
         holdout.run("--model", "test", "--note", "gate attempt")
         meta = holdout.saved()[0].experiment_metadata or {}
         assert (meta["set"], meta["void"]) == ("holdout", False)
-        assert meta["manifest"] == eval_transcription.fingerprint(holdout.manifest.read_bytes())
-        assert (meta["repeat"], meta["limit"], meta["note"]) == (3, None, "gate attempt")
+        assert meta["manifest"] == eval_transcription.fingerprint(
+            holdout.manifest.read_bytes()
+        )
+        assert (meta["repeat"], meta["limit"], meta["note"]) == (
+            3,
+            None,
+            "gate attempt",
+        )
 
     def test_a_dev_run_has_no_set_or_void_field(self, holdout, monkeypatch):
         holdout.write()
@@ -265,21 +321,31 @@ class TestHeldOutOnly:
 def checks(tmp_path):
     """holdout_checks by name, with every row's photo on disk in tmp_path
     except those in `missing`."""
-    def run(rows: list[dict], dev: list[dict] | None = DEV_ROWS,
-            missing: tuple[str, ...] = ()) -> dict[str, Check]:
+
+    def run(
+        rows: list[dict],
+        dev: list[dict] | None = DEV_ROWS,
+        missing: tuple[str, ...] = (),
+    ) -> dict[str, Check]:
         for r in rows:
             if r["photo"] and r["photo"] not in missing:
                 (tmp_path / r["photo"]).write_bytes(b"photo")
         return {c.name: c for c in holdout_checks(rows, dev, tmp_path)}
+
     return run
 
 
 @pytest.fixture
 def failed(checks):
     """The failing checks' details, by name."""
-    def run(rows: list[dict], dev: list[dict] | None = DEV_ROWS,
-            missing: tuple[str, ...] = ()) -> dict[str, str]:
+
+    def run(
+        rows: list[dict],
+        dev: list[dict] | None = DEV_ROWS,
+        missing: tuple[str, ...] = (),
+    ) -> dict[str, str]:
         return {n: c.detail for n, c in checks(rows, dev, missing).items() if not c.ok}
+
     return run
 
 
@@ -287,26 +353,42 @@ class TestChecks:
     """Each check passes on a clean set and fails on one broken row, by
     count. The printed lines are tested end to end in TestCheckFlag."""
 
-    NAMES = ["rows", "ids", "one photo per garment-side", "no garment overlap",
-             "no product overlap", "no prompt examples", "size", "photo files",
-             "no id overlap"]
+    NAMES = [
+        "rows",
+        "ids",
+        "one photo per garment-side",
+        "no garment overlap",
+        "no product overlap",
+        "no prompt examples",
+        "size",
+        "photo files",
+        "no id overlap",
+    ]
 
     def test_a_clean_set_passes_every_check(self, checks):
         result = checks(held_out())
         assert list(result) == self.NAMES
         assert all(c.ok for c in result.values())
 
-    @pytest.mark.parametrize("cells", [
-        {"expected_art_base": ""}, {"expected_art_base": "UNKNOWN"},
-        {"expected_art_base": "none"}, {"expected_art_number": "NONE"},
-    ], ids=["blank base", "unknown base", "none base", "none legacy"])
+    @pytest.mark.parametrize(
+        "cells",
+        [
+            {"expected_art_base": ""},
+            {"expected_art_base": "UNKNOWN"},
+            {"expected_art_base": "none"},
+            {"expected_art_number": "NONE"},
+        ],
+        ids=["blank base", "unknown base", "none base", "none legacy"],
+    )
     def test_rows_fail_on_a_row_that_is_not_scored(self, failed, cells):
         rows = [*held_out(), side_row(16, **cells)]
         assert failed(rows) == {"rows": "1 row"}
 
     def test_a_row_with_no_photo_fails_rows_and_photo_files(self, failed):
         assert failed([*held_out(), side_row(16, photo="")]) == {
-            "rows": "1 row", "photo files": "1 row"}
+            "rows": "1 row",
+            "photo files": "1 row",
+        }
 
     def test_rows_fail_on_a_row_the_loader_would_skip(self, checks):
         """Never skipped quietly: the loader's own rule is part of the check."""
@@ -314,14 +396,17 @@ class TestChecks:
         assert eval_transcription.loader_skips(row)
         assert not checks([*held_out(), row])["rows"].ok
 
-    @pytest.mark.parametrize("cells,detail", [
-        ({"id": ""}, "1 row"), ({"id": "hid-01"}, "2 rows")])
+    @pytest.mark.parametrize(
+        "cells,detail", [({"id": ""}, "1 row"), ({"id": "hid-01"}, "2 rows")]
+    )
     def test_ids_fail_on_a_blank_or_repeated_id(self, failed, cells, detail):
         assert failed([*held_out(), side_row(16, **cells)]) == {"ids": detail}
 
     def test_one_photo_per_garment_side(self, failed):
         second_shot = side_row(16, garment="hgarm-01")
-        assert failed([*held_out(), second_shot]) == {"one photo per garment-side": "2 rows"}
+        assert failed([*held_out(), second_shot]) == {
+            "one photo per garment-side": "2 rows"
+        }
 
     def test_two_sides_of_one_garment_are_two_garment_sides(self, failed):
         back = side_row(16, garment="hgarm-01", side="back")
@@ -330,21 +415,26 @@ class TestChecks:
     @pytest.mark.parametrize("cells", [{"garment": ""}, {"side": ""}])
     def test_a_row_with_no_garment_or_side_fails(self, failed, cells):
         assert failed([*held_out(), side_row(16, **cells)]) == {
-            "one photo per garment-side": "1 row"}
+            "one photo per garment-side": "1 row"
+        }
 
     def test_no_garment_overlap(self, failed):
         assert failed([*held_out(), side_row(16, garment="g1")]) == {
-            "no garment overlap": "1 row"}
+            "no garment overlap": "1 row"
+        }
 
     def test_no_product_overlap_after_normalising(self, failed):
         spaced = f"{DEV_BASE[:3].lower()} {DEV_BASE[3:]}"
         assert failed([*held_out(), side_row(16, expected_art_base=spaced)]) == {
-            "no product overlap": "1 row"}
+            "no product overlap": "1 row"
+        }
 
     def test_a_missing_dev_manifest_fails_every_check_that_needs_it(self, failed):
-        assert failed(held_out(), dev=None) == {"no garment overlap": "no dev manifest",
-                                                "no product overlap": "no dev manifest",
-                                                "no id overlap": "no dev manifest"}
+        assert failed(held_out(), dev=None) == {
+            "no garment overlap": "no dev manifest",
+            "no product overlap": "no dev manifest",
+            "no id overlap": "no dev manifest",
+        }
 
     def test_the_prompt_is_the_one_sent(self):
         assert eval_transcription.ART_PROMPT is transcribe.ART_PROMPT
@@ -354,7 +444,8 @@ class TestChecks:
         spaced = f"{WRONG[:4]} {WRONG[4:].lower()}"
         monkeypatch.setattr(eval_transcription, "ART_PROMPT", f"e.g. ART. {spaced}/12")
         assert failed([*held_out(), side_row(16, expected_art_base=WRONG)]) == {
-            "no prompt examples": "1 row"}
+            "no prompt examples": "1 row"
+        }
 
     @pytest.mark.parametrize("n,ok", [(14, False), (15, True)])
     def test_size_counts_garment_sides(self, checks, n, ok):
@@ -364,14 +455,16 @@ class TestChecks:
     def test_photo_files_fail_on_a_missing_photo(self, failed):
         rows = held_out()
         assert failed(rows, missing=(rows[0]["photo"], rows[1]["photo"])) == {
-            "photo files": "2 rows"}
+            "photo files": "2 rows"
+        }
 
     def test_photo_files_fail_on_a_photo_two_rows_share(self, failed):
         """Each row's photo is on disk, but a repeated case name would stop
         the gate run before any read."""
         rows = held_out()
         assert failed([*rows, side_row(16, photo=rows[0]["photo"])]) == {
-            "photo files": "2 rows"}
+            "photo files": "2 rows"
+        }
 
     def test_photo_files_look_in_the_directory_given(self, tmp_path):
         """The held-out photos' directory, never the dev one."""
@@ -383,17 +476,21 @@ class TestChecks:
         assert result["photo files"] == Check("photo files", False, "15 rows")
 
     def test_no_id_overlap(self, failed):
-        assert failed([*held_out(), side_row(16, id="p1")]) == {"no id overlap": "1 row"}
+        assert failed([*held_out(), side_row(16, id="p1")]) == {
+            "no id overlap": "1 row"
+        }
 
 
 class TestCheckFlag:
     """--holdout --check: pass or fail per check, at most a count."""
 
-    PASS = ("test-set checks (ADR-0002):\n"
-            "  rows: pass\n  ids: pass\n  one photo per garment-side: pass\n"
-            "  no garment overlap: pass\n  no product overlap: pass\n"
-            "  no prompt examples: pass\n  size: pass (15 garment-sides)\n"
-            "  photo files: pass\n  no id overlap: pass\n")
+    PASS = (
+        "test-set checks (ADR-0002):\n"
+        "  rows: pass\n  ids: pass\n  one photo per garment-side: pass\n"
+        "  no garment overlap: pass\n  no product overlap: pass\n"
+        "  no prompt examples: pass\n  size: pass (15 garment-sides)\n"
+        "  photo files: pass\n  no id overlap: pass\n"
+    )
 
     def test_a_clean_set_passes(self, holdout, capsys):
         holdout.write()
@@ -401,23 +498,30 @@ class TestCheckFlag:
         assert capsys.readouterr().out == self.PASS
 
     def test_every_check_failing_prints_counts_only(self, holdout, monkeypatch, capsys):
-        rows = [side_row(1, expected_art_base="NONE"), side_row(2, id="hid-01"),
-                side_row(3, garment="hgarm-02"), side_row(4, garment="g1"),
-                side_row(5, expected_art_base=DEV_BASE), side_row(6, expected_art_base=WRONG),
-                side_row(7, id="p1")]
+        rows = [
+            side_row(1, expected_art_base="NONE"),
+            side_row(2, id="hid-01"),
+            side_row(3, garment="hgarm-02"),
+            side_row(4, garment="g1"),
+            side_row(5, expected_art_base=DEV_BASE),
+            side_row(6, expected_art_base=WRONG),
+            side_row(7, id="p1"),
+        ]
         monkeypatch.setattr(eval_transcription, "ART_PROMPT", f"e.g. {WRONG}")
         holdout.write(rows, missing=(rows[6]["photo"],))
         assert holdout.run("--check") == 1
         out, err = capsys.readouterr()
-        assert out == ("test-set checks (ADR-0002):\n"
-                       "  rows: fail (1 row)\n  ids: fail (2 rows)\n"
-                       "  one photo per garment-side: fail (2 rows)\n"
-                       "  no garment overlap: fail (1 row)\n"
-                       "  no product overlap: fail (1 row)\n"
-                       "  no prompt examples: fail (1 row)\n"
-                       "  size: fail (6 garment-sides)\n"
-                       "  photo files: fail (1 row)\n"
-                       "  no id overlap: fail (1 row)\n")
+        assert out == (
+            "test-set checks (ADR-0002):\n"
+            "  rows: fail (1 row)\n  ids: fail (2 rows)\n"
+            "  one photo per garment-side: fail (2 rows)\n"
+            "  no garment overlap: fail (1 row)\n"
+            "  no product overlap: fail (1 row)\n"
+            "  no prompt examples: fail (1 row)\n"
+            "  size: fail (6 garment-sides)\n"
+            "  photo files: fail (1 row)\n"
+            "  no id overlap: fail (1 row)\n"
+        )
         assert err == ""
         assert_nothing_per_photo(out, rows)
 
@@ -439,11 +543,21 @@ class TestCheckFlag:
 
 
 class TestRefusals:
-    @pytest.mark.parametrize("flags", [
-        ["--limit", "1"], ["--limit", "0"], ["--no-save"], ["--replay", "x.json"],
-        ["--baseline", "x.json"], ["--repeat", "1"], ["--repeat", "5"], ["--workers", "4"],
-        ["--model", transcribe.ART_MODEL], ["--model", "anthropic:claude-opus-5"],
-    ])
+    @pytest.mark.parametrize(
+        "flags",
+        [
+            ["--limit", "1"],
+            ["--limit", "0"],
+            ["--no-save"],
+            ["--replay", "x.json"],
+            ["--baseline", "x.json"],
+            ["--repeat", "1"],
+            ["--repeat", "5"],
+            ["--workers", "4"],
+            ["--model", transcribe.ART_MODEL],
+            ["--model", "anthropic:claude-opus-5"],
+        ],
+    )
     def test_flags_that_change_the_run_are_refused(self, holdout, monkeypatch, flags):
         holdout.write()
         no_api(monkeypatch)
@@ -451,10 +565,16 @@ class TestRefusals:
             holdout.run(*flags)
         assert exc.value.code == 2
 
-    @pytest.mark.parametrize("flags", [
-        ["--model", "test"], ["--repeat", "3"], ["--workers", "1"], ["--note", "x"],
-        ["--limit", "1"],
-    ])
+    @pytest.mark.parametrize(
+        "flags",
+        [
+            ["--model", "test"],
+            ["--repeat", "3"],
+            ["--workers", "1"],
+            ["--note", "x"],
+            ["--limit", "1"],
+        ],
+    )
     def test_check_takes_no_run_flags(self, holdout, monkeypatch, flags):
         with pytest.raises(SystemExit) as exc:
             holdout.run("--check", *flags)
@@ -468,8 +588,12 @@ class TestRefusals:
 
     def test_the_fixed_settings_may_be_passed(self, holdout):
         holdout.write()
-        assert holdout.run("--model", "test", "--repeat", "3", "--workers", "1",
-                           "--note", "gate") == 0
+        assert (
+            holdout.run(
+                "--model", "test", "--repeat", "3", "--workers", "1", "--note", "gate"
+            )
+            == 0
+        )
 
     def refused(self, holdout, monkeypatch, capsys, *flags) -> str:
         no_api(monkeypatch)
@@ -483,7 +607,8 @@ class TestRefusals:
         holdout.write()
         git(monkeypatch, status=status)
         assert "refused: the tree has uncommitted" in self.refused(
-            holdout, monkeypatch, capsys, *model)
+            holdout, monkeypatch, capsys, *model
+        )
 
     def test_an_untagged_head(self, holdout, monkeypatch, capsys):
         holdout.write()
@@ -494,15 +619,19 @@ class TestRefusals:
     def test_a_manifest_not_in_the_ledger(self, holdout, monkeypatch, capsys, md5):
         holdout.write(ledger_md5=md5)
         assert "refused: the held-out manifest's md5" in self.refused(
-            holdout, monkeypatch, capsys)
+            holdout, monkeypatch, capsys
+        )
 
     def test_an_earlier_ledger_row_is_not_enough(self, holdout, monkeypatch, capsys):
         holdout.write()
         current = hashlib.md5(holdout.manifest.read_bytes()).hexdigest()
         (holdout.root / "BASELINES.md").write_text(
-            ledger(current) + f"| 2026-11-08 | `{'1' * 32}` | edited |\n", encoding="utf-8")
+            ledger(current) + f"| 2026-11-08 | `{'1' * 32}` | edited |\n",
+            encoding="utf-8",
+        )
         assert "refused: the held-out manifest's md5" in self.refused(
-            holdout, monkeypatch, capsys)
+            holdout, monkeypatch, capsys
+        )
 
     def test_a_failed_check(self, holdout, monkeypatch, capsys):
         holdout.write(held_out(14))
@@ -532,7 +661,9 @@ class TestRefusals:
         _, path = holdout.saved()
         capsys.readouterr()
         no_api(monkeypatch)
-        argv = ["eval", flag, str(path)] + (["--model", "test"] if flag == "--baseline" else [])
+        argv = ["eval", flag, str(path)] + (
+            ["--model", "test"] if flag == "--baseline" else []
+        )
         monkeypatch.setattr("sys.argv", argv)
         assert eval_transcription.main() == 1
         out = capsys.readouterr().out
@@ -541,7 +672,9 @@ class TestRefusals:
 
 
 class TestGateArithmetic:
-    @pytest.mark.parametrize("sides,needed", [(15, 12), (20, 16), (30, 24), (16, 13), (0, 0)])
+    @pytest.mark.parametrize(
+        "sides,needed", [(15, 12), (20, 16), (30, 24), (16, 13), (0, 0)]
+    )
     def test_80_percent_rounded_up(self, sides, needed):
         assert gate_needed(sides) == needed
 
@@ -557,7 +690,7 @@ class TestGateArithmetic:
         fake_reads(monkeypatch, reads)
         assert holdout.run("--model", "test") == 0
         out = capsys.readouterr().out
-        totals = out[out.index("held-out run:"):].splitlines()
+        totals = out[out.index("held-out run:") :].splitlines()
         assert totals[:5] == [
             "held-out run: test at abc1234, --repeat 3, workers 1",
             "garment-sides correct: 13 of 15",
@@ -578,7 +711,7 @@ class TestVoidRun:
     def run_with_one_failure(self, holdout, monkeypatch) -> int:
         rows = holdout.write()
         reads: dict[str, list[Read]] = {r["photo"]: [RIGHT] * 3 for r in rows}
-        reads[rows[0]["photo"]] = [RIGHT, RIGHT, None]   # still 2 of 3 correct
+        reads[rows[0]["photo"]] = [RIGHT, RIGHT, None]  # still 2 of 3 correct
         fake_reads(monkeypatch, reads)
         return holdout.run("--model", "test")
 
@@ -587,9 +720,11 @@ class TestVoidRun:
     ):
         assert self.run_with_one_failure(holdout, monkeypatch) == 1
         out = capsys.readouterr().out
-        lines = out[out.index("held-out run:"):].splitlines()
-        assert lines[:2] == ["held-out run: test at abc1234, --repeat 3, workers 1",
-                             "1 failed read: run void, rerun"]
+        lines = out[out.index("held-out run:") :].splitlines()
+        assert lines[:2] == [
+            "held-out run: test at abc1234, --repeat 3, workers 1",
+            "1 failed read: run void, rerun",
+        ]
         assert lines[2].startswith("wrote ") and len(lines) == 3
         for total in ("garment-sides correct", "needed to pass", "reads correct"):
             assert total not in out
@@ -606,7 +741,9 @@ class TestVoidRun:
         report, _ = holdout.saved()
         assert gate_totals(report) == (15, 15, 12, 45, 44, 1, 0)
 
-    def test_a_void_report_is_still_refused_by_replay(self, holdout, monkeypatch, capsys):
+    def test_a_void_report_is_still_refused_by_replay(
+        self, holdout, monkeypatch, capsys
+    ):
         self.run_with_one_failure(holdout, monkeypatch)
         _, path = holdout.saved()
         monkeypatch.setattr("sys.argv", ["eval", "--replay", str(path)])
@@ -619,30 +756,49 @@ class TestFailureKinds:
     An answer that fails the output schema after its retries, or a refusal,
     is a wrong read."""
 
-    @pytest.mark.parametrize("error,kind", [
-        (FileNotFoundError("gone"), "missing photo"),
-        (ModelHTTPError(status_code=529, model_name="m"), "api error"),
-        (ModelAPIError(model_name="m", message="Request timed out."),
-         "connection error or timeout"),
-        (REFUSAL, "refusal"),
-        (SCHEMA, "unusable answer"),
-        (ValueError("unexpected"), "other"),
-    ])
+    @pytest.mark.parametrize(
+        "error,kind",
+        [
+            (FileNotFoundError("gone"), "missing photo"),
+            (ModelHTTPError(status_code=529, model_name="m"), "api error"),
+            (
+                ModelAPIError(model_name="m", message="Request timed out."),
+                "connection error or timeout",
+            ),
+            (REFUSAL, "refusal"),
+            (SCHEMA, "unusable answer"),
+            (ValueError("unexpected"), "other"),
+        ],
+    )
     def test_each_kind(self, error, kind):
         assert failure_kind(error) == kind
 
     def test_only_an_unanswered_read_voids(self):
         assert {k for k, voids in FAILURE_VOIDS.items() if voids} == {
-            "missing photo", "api error", "connection error or timeout", "other"}
+            "missing photo",
+            "api error",
+            "connection error or timeout",
+            "other",
+        }
 
     def test_a_failure_from_elsewhere_reads_as_other(self):
         assert kind_of(SimpleNamespace(error_message="RuntimeError: boom")) == "other"
-        assert kind_of(SimpleNamespace(error_message="ReadFailure: made up: x")) == "other"
+        assert (
+            kind_of(SimpleNamespace(error_message="ReadFailure: made up: x")) == "other"
+        )
 
-    @pytest.mark.parametrize("error", [
-        None, ModelHTTPError(status_code=529, model_name="m"), FileNotFoundError("gone"),
-    ], ids=["timeout", "api error", "missing photo"])
-    def test_a_transport_failure_voids_the_run(self, holdout, monkeypatch, capsys, error):
+    @pytest.mark.parametrize(
+        "error",
+        [
+            None,
+            ModelHTTPError(status_code=529, model_name="m"),
+            FileNotFoundError("gone"),
+        ],
+        ids=["timeout", "api error", "missing photo"],
+    )
+    def test_a_transport_failure_voids_the_run(
+        self, holdout, monkeypatch, capsys, error
+    ):
         rows = holdout.write()
         reads: dict[str, list[Read]] = {r["photo"]: [RIGHT] * 3 for r in rows}
         reads[rows[0]["photo"]] = [RIGHT, RIGHT, error]
@@ -665,14 +821,16 @@ class TestFailureKinds:
         assert holdout.run("--model", "test") == 1
         assert "2 failed reads: run void, rerun" in capsys.readouterr().out
 
-    @pytest.mark.parametrize("error,kind", [(SCHEMA, "unusable answer"), (REFUSAL, "refusal")])
+    @pytest.mark.parametrize(
+        "error,kind", [(SCHEMA, "unusable answer"), (REFUSAL, "refusal")]
+    )
     def test_an_unusable_answer_is_wrong_in_both_totals(
         self, holdout, monkeypatch, capsys, error, kind
     ):
         rows = holdout.write()
         reads: dict[str, list[Read]] = {r["photo"]: [RIGHT] * 3 for r in rows}
-        reads[rows[0]["photo"]] = [RIGHT, RIGHT, error]   # still correct: 2 of 3
-        reads[rows[1]["photo"]] = [RIGHT, error, error]   # wrong
+        reads[rows[0]["photo"]] = [RIGHT, RIGHT, error]  # still correct: 2 of 3
+        reads[rows[1]["photo"]] = [RIGHT, error, error]  # wrong
         fake_reads(monkeypatch, reads)
         assert holdout.run("--model", "test") == 0
         out = capsys.readouterr().out
@@ -694,31 +852,47 @@ class TestFailureKinds:
         assert "1 failed read: run void, rerun" in capsys.readouterr().out
         meta = holdout.saved()[0].experiment_metadata or {}
         assert meta["read_failures"] == {
-            "connection error or timeout": 1, "refusal": 1, "unusable answer": 1}
+            "connection error or timeout": 1,
+            "refusal": 1,
+            "unusable answer": 1,
+        }
 
 
 def schema_failure(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
     """Output the schema rejects, on every attempt."""
-    return ModelResponse(parts=[ToolCallPart(tool_name=info.output_tools[0].name,
-                                             args={"art_legible": "bogus"})])
+    return ModelResponse(
+        parts=[
+            ToolCallPart(
+                tool_name=info.output_tools[0].name, args={"art_legible": "bogus"}
+            )
+        ]
+    )
 
 
 def refusal(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
     """An empty answer stopped by the model, as Anthropic's `refusal` maps."""
-    return ModelResponse(parts=[], finish_reason="content_filter",
-                         provider_details={"refusal": "declined"})
+    return ModelResponse(
+        parts=[],
+        finish_reason="content_filter",
+        provider_details={"refusal": "declined"},
+    )
 
 
 class TestFailureKindsThroughPydanticAI:
     """The kinds pydantic-ai really raises, through read_art and an agent
     built as get_art_agent builds it, with a function in place of the API."""
 
-    @pytest.mark.parametrize("respond,kind", [
-        (schema_failure, "unusable answer"), (refusal, "refusal")])
+    @pytest.mark.parametrize(
+        "respond,kind", [(schema_failure, "unusable answer"), (refusal, "refusal")]
+    )
     def test_the_answer_kinds(self, tmp_path, monkeypatch, respond, kind):
-        agent = Agent(FunctionModel(respond), system_prompt=transcribe.ART_PROMPT,
-                      model_settings=transcribe.MODEL_SETTINGS, output_type=ArtNumberReading,
-                      retries={"output": transcribe.OUTPUT_RETRIES})
+        agent = Agent(
+            FunctionModel(respond),
+            system_prompt=transcribe.ART_PROMPT,
+            model_settings=transcribe.MODEL_SETTINGS,
+            output_type=ArtNumberReading,
+            retries={"output": transcribe.OUTPUT_RETRIES},
+        )
         monkeypatch.setattr(transcribe, "get_art_agent", lambda model="": agent)
         photo = tmp_path / s.HOLDOUT_PHOTO
         photo.write_bytes(b"photo")

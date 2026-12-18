@@ -51,9 +51,14 @@ def _is_red(pixel) -> bool:
 
 
 class TestUntouched:
-    @pytest.mark.parametrize("fmt, media_type", [
-        ("JPEG", "image/jpeg"), ("PNG", "image/png"), ("WEBP", "image/webp"),
-    ])
+    @pytest.mark.parametrize(
+        "fmt, media_type",
+        [
+            ("JPEG", "image/jpeg"),
+            ("PNG", "image/png"),
+            ("WEBP", "image/webp"),
+        ],
+    )
     def test_untagged_bytes_come_back_identical(self, fmt, media_type):
         data = _encode(fmt)
         assert upright(data, media_type) == (data, media_type)
@@ -73,18 +78,27 @@ class TestUntouched:
 
 
 class TestRotated:
-    @pytest.mark.parametrize("fmt, media_type", [
-        ("JPEG", "image/jpeg"), ("MPO", "image/jpeg"), ("PNG", "image/png"),
-        ("WEBP", "image/webp"),
-    ])
+    @pytest.mark.parametrize(
+        "fmt, media_type",
+        [
+            ("JPEG", "image/jpeg"),
+            ("MPO", "image/jpeg"),
+            ("PNG", "image/png"),
+            ("WEBP", "image/webp"),
+        ],
+    )
     def test_orientation_6_is_rotated_and_untagged(self, fmt, media_type):
         data = _encode(fmt, orientation=6)
-        assert Image.open(BytesIO(data)).format == fmt, "fixture didn't build the format"
+        assert Image.open(BytesIO(data)).format == fmt, (
+            "fixture didn't build the format"
+        )
 
         out, out_type = upright(data, media_type)
         img = Image.open(BytesIO(out))
         assert out_type == media_type
-        assert Image.MIME.get(img.format or "") == out_type, "media type doesn't match the bytes"
+        assert Image.MIME.get(img.format or "") == out_type, (
+            "media type doesn't match the bytes"
+        )
         assert img.size == (HEIGHT, WIDTH)
         assert img.getexif().get(ORIENTATION) is None
         # Orientation 6 is a quarter turn clockwise: stored top-left -> top-right.
@@ -111,7 +125,9 @@ def _textured_jpeg() -> bytes:
     exif = Image.Exif()
     exif[ORIENTATION] = 6
     out = BytesIO()
-    Image.merge("RGB", channels).save(out, format="JPEG", quality=90, exif=exif.tobytes())
+    Image.merge("RGB", channels).save(
+        out, format="JPEG", quality=90, exif=exif.tobytes()
+    )
     return out.getvalue()
 
 
@@ -139,6 +155,7 @@ class TestSameBytesEverywhere:
 
 # --- Every path goes through the helper ----------------------------------
 
+
 @pytest.fixture
 def sent(monkeypatch):
     """Stub the agent; record the (bytes, media_type) each call would send."""
@@ -150,9 +167,13 @@ def sent(monkeypatch):
         # The run result's fields read_art reads.
         return SimpleNamespace(
             output=ArtNumberReading(art_number_raw=None, art_legible="not_visible"),
-            response=SimpleNamespace(model_name="test"), usage=RunUsage(requests=1))
+            response=SimpleNamespace(model_name="test"),
+            usage=RunUsage(requests=1),
+        )
 
-    monkeypatch.setattr(transcribe, "get_art_agent", lambda model="": SimpleNamespace(run_sync=run_sync))
+    monkeypatch.setattr(
+        transcribe, "get_art_agent", lambda model="": SimpleNamespace(run_sync=run_sync)
+    )
     return calls
 
 
@@ -182,9 +203,16 @@ def test_web_path_sends_upright(sent, monkeypatch):
     monkeypatch.setattr(routes.photos, "store_photo", lambda *args, **kwargs: None)
     monkeypatch.setattr(routes.db, "connect", lambda: nullcontext())
     monkeypatch.setattr(routes.db, "insert_item", lambda *args, **kwargs: None)
-    response = TestClient(create_app()).post("/items", files={
-        "art_photo": ("label.jpg", BytesIO(_encode("JPEG", orientation=6)), "image/jpeg"),
-    })
+    response = TestClient(create_app()).post(
+        "/items",
+        files={
+            "art_photo": (
+                "label.jpg",
+                BytesIO(_encode("JPEG", orientation=6)),
+                "image/jpeg",
+            ),
+        },
+    )
     assert response.status_code == 200
     _assert_upright(sent)
 
@@ -194,13 +222,19 @@ def test_harness_path_sends_upright(sent, tagged_file):
     _assert_upright(sent)
 
 
-@pytest.mark.parametrize("data, rotated", [
-    (_encode("JPEG", orientation=6), True),
-    (_encode("JPEG", orientation=1), False),
-    (_encode("JPEG"), False),
-    (_encode("PNG"), False),
-], ids=["tagged 6", "tagged 1", "untagged JPEG", "untagged PNG"])
+@pytest.mark.parametrize(
+    "data, rotated",
+    [
+        (_encode("JPEG", orientation=6), True),
+        (_encode("JPEG", orientation=1), False),
+        (_encode("JPEG"), False),
+        (_encode("PNG"), False),
+    ],
+    ids=["tagged 6", "tagged 1", "untagged JPEG", "untagged PNG"],
+)
 def test_rotated_is_true_only_when_upright_rotates(sent, data, rotated):
-    read = transcribe.read_art(data, "image/png" if data[:4] == b"\x89PNG" else "image/jpeg")
+    read = transcribe.read_art(
+        data, "image/png" if data[:4] == b"\x89PNG" else "image/jpeg"
+    )
     assert read.rotated is rotated
     assert (sent[0][0] != data) is rotated

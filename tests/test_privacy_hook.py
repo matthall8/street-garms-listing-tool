@@ -68,7 +68,10 @@ class Result:
 
 
 def git_env() -> dict[str, str]:
-    return {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, **CLEAN_GIT}
+    return {
+        **{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+        **CLEAN_GIT,
+    }
 
 
 class Repo:
@@ -115,13 +118,21 @@ class Repo:
             "photo,expected_art_number,note\n"
             f"{s.HOLDOUT_PHOTO},{s.HOLDOUT_EXPECTED_CODE},clear\n"
         )
-        self.write("TODO.md", ledger(self.manifest_md5()) + "\n" + ledger(self.holdout_md5(), "holdout md5"))
+        self.write(
+            "TODO.md",
+            ledger(self.manifest_md5())
+            + "\n"
+            + ledger(self.holdout_md5(), "holdout md5"),
+        )
         self.commit("holdout ledger")
 
     def git(self, *args: str) -> str:
         result = subprocess.run(
             ["git", *GIT_IDENTITY, *args],
-            cwd=self.path, env=git_env(), capture_output=True, text=True,
+            cwd=self.path,
+            env=git_env(),
+            capture_output=True,
+            text=True,
         )
         assert result.returncode == 0, result.stderr
         return result.stdout
@@ -142,10 +153,14 @@ class Repo:
 
     def argv(self, args, catalogue, manifest) -> list[str]:
         return [
-            "--catalogue", str(catalogue or self.catalogue),
-            "--manifest", str(manifest or self.manifest),
-            "--holdout", str(self.holdout),
-            "--config", str(self.config),
+            "--catalogue",
+            str(catalogue or self.catalogue),
+            "--manifest",
+            str(manifest or self.manifest),
+            "--holdout",
+            str(self.holdout),
+            "--config",
+            str(self.config),
             *args,
         ]
 
@@ -154,7 +169,9 @@ class Repo:
         mp, capsys = self.monkeypatch, self.capsys
         assert mp and capsys
         mp.chdir(self.path)
-        mp.setattr(sys, "argv", ["check_private.py", *self.argv(args, catalogue, manifest)])
+        mp.setattr(
+            sys, "argv", ["check_private.py", *self.argv(args, catalogue, manifest)]
+        )
         capsys.readouterr()
         code = check_private.main()
         out = capsys.readouterr()
@@ -164,7 +181,10 @@ class Repo:
         """The script as git runs it: its own process, its own output."""
         result = subprocess.run(
             [sys.executable, SCRIPT, *self.argv(args, None, None)],
-            cwd=self.path, env=git_env(), capture_output=True, text=True,
+            cwd=self.path,
+            env=git_env(),
+            capture_output=True,
+            text=True,
         )
         return Result(result.returncode, result.stdout, result.stderr)
 
@@ -193,7 +213,9 @@ def repo(template, tmp_path, monkeypatch, capsys) -> Repo:
 
 
 def blocked(result, kind: str, where: str) -> bool:
-    return result.returncode == 1 and f"private value ({kind}) in {where}" in result.stdout
+    return (
+        result.returncode == 1 and f"private value ({kind}) in {where}" in result.stdout
+    )
 
 
 def internal_error(result) -> bool:
@@ -229,7 +251,9 @@ class TestCatalogueKeys:
         assert repo.check().returncode == 0
 
     def test_editing_a_key_line_in_a_renamed_file_passes(self, repo):
-        filler = "".join(f"line {i}\n" for i in range(10))  # enough for git to see a rename
+        filler = "".join(
+            f"line {i}\n" for i in range(10)
+        )  # enough for git to see a rename
         repo.write("a.md", f"{filler}- [ ] check {s.KEY}\n")
         repo.commit("add")
         repo.git("mv", "a.md", "b.md")
@@ -310,7 +334,9 @@ class TestManifestColumns:
 
     def with_column(self, repo, column: str, value: str) -> None:
         repo.manifest.write_text(f"photo,{column},note\n{s.PHOTO},{value},\n")
-        repo.stage("TODO.md", ledger(repo.manifest_md5()))  # so only the value can block
+        repo.stage(
+            "TODO.md", ledger(repo.manifest_md5())
+        )  # so only the value can block
 
     @pytest.mark.parametrize("column", ["expected_art_line", "expected_art_base"])
     def test_expected_values_block(self, repo, column):
@@ -372,7 +398,9 @@ class TestPatterns:
         assert blocked(repo.check(), "code_shaped", "notes.md:1")
 
     def test_code_shaped_token_in_art_prompt_passes(self, repo):
-        repo.stage("labels/transcribe.py", f'ART_PROMPT = """\nlike {s.CODE_SHAPED}\n"""\n')
+        repo.stage(
+            "labels/transcribe.py", f'ART_PROMPT = """\nlike {s.CODE_SHAPED}\n"""\n'
+        )
         assert repo.check().returncode == 0
 
     def test_code_shaped_token_elsewhere_in_transcribe_blocks(self, repo):
@@ -383,7 +411,9 @@ class TestPatterns:
         assert blocked(repo.check(), "code_shaped", "labels/transcribe.py:4")
 
     def test_code_shaped_token_in_art_number_docstring_passes(self, repo):
-        repo.stage("labels/art_number.py", f'"""Formats.\n\nlike {s.CODE_SHAPED}\n"""\n')
+        repo.stage(
+            "labels/art_number.py", f'"""Formats.\n\nlike {s.CODE_SHAPED}\n"""\n'
+        )
         assert repo.check().returncode == 0
 
     def test_code_shaped_token_after_art_number_docstring_blocks(self, repo):
@@ -421,7 +451,11 @@ class TestCommitMessage:
         return repo.check("--commit-msg", str(path))
 
     def test_key_in_a_message_blocks(self, repo):
-        assert blocked(self.message(repo, f"fix: read {s.KEY}\n"), "catalogue_key", "commit message:1")
+        assert blocked(
+            self.message(repo, f"fix: read {s.KEY}\n"),
+            "catalogue_key",
+            "commit message:1",
+        )
 
     def test_clean_message_passes(self, repo):
         assert self.message(repo, "fix: a clean message\n").returncode == 0
@@ -451,7 +485,9 @@ class TestFileAndText:
         assert repo.check("--file", str(body)).returncode == 0
 
     def test_text_is_checked(self, repo):
-        assert blocked(repo.check("--text", f"feat: the {s.NAME}"), "product_name", "text:1")
+        assert blocked(
+            repo.check("--text", f"feat: the {s.NAME}"), "product_name", "text:1"
+        )
         assert repo.check("--text", "feat: block private values").returncode == 0
 
     @pytest.mark.parametrize(
@@ -473,7 +509,9 @@ class TestRange:
         repo.git("switch", "-q", "-c", "topic")
         repo.write("notes.md", f"see {s.KEY}\n")
         repo.commit("docs: notes")
-        assert blocked(repo.check("--range", "main...HEAD"), "catalogue_key", "notes.md:1")
+        assert blocked(
+            repo.check("--range", "main...HEAD"), "catalogue_key", "notes.md:1"
+        )
 
     def test_key_in_a_commit_message_blocks(self, repo):
         repo.git("switch", "-q", "-c", "topic")
@@ -497,7 +535,9 @@ class TestRange:
 
     def test_art_prompt_region_is_read_from_the_tip(self, repo):
         repo.git("switch", "-q", "-c", "topic")
-        repo.write("labels/transcribe.py", f'ART_PROMPT = """\nlike {s.CODE_SHAPED}\n"""\n')
+        repo.write(
+            "labels/transcribe.py", f'ART_PROMPT = """\nlike {s.CODE_SHAPED}\n"""\n'
+        )
         repo.commit("feat: prompt")
         repo.git("rm", "-q", "labels/transcribe.py")
         assert repo.check("--range", "main...HEAD").returncode == 0
@@ -545,7 +585,9 @@ class TestDataFiles:
         assert result.returncode == 0
         assert "manifest and md5 checks skipped" in result.stderr
 
-    def test_linked_worktree_with_no_data_anywhere_skips(self, repo, tmp_path, monkeypatch, capsys):
+    def test_linked_worktree_with_no_data_anywhere_skips(
+        self, repo, tmp_path, monkeypatch, capsys
+    ):
         linked = tmp_path / "linked"
         repo.git("worktree", "add", "-q", "-b", "topic", str(linked))
         monkeypatch.chdir(linked)
@@ -567,7 +609,9 @@ class TestDataFiles:
         assert internal_error(repo.check())
 
     def test_ragged_manifest_blocks(self, repo):
-        repo.manifest.write_text(f"photo,expected_art_number,note\n{s.PHOTO},NONE,a,extra\n")
+        repo.manifest.write_text(
+            f"photo,expected_art_number,note\n{s.PHOTO},NONE,a,extra\n"
+        )
         repo.stage("TODO.md", ledger(repo.manifest_md5()))  # so only the row can block
         assert internal_error(repo.check())
 
@@ -578,7 +622,10 @@ class TestDataFiles:
         repo.stage("notes.md", f"see {s.NAME} and {s.EXPECTED_CODE}\n")
         result = repo.check_subprocess()
         assert result.returncode == 1
-        assert result.stderr.strip() == "check_private: blocked by an internal error (KeyError)"
+        assert (
+            result.stderr.strip()
+            == "check_private: blocked by an internal error (KeyError)"
+        )
         assert result.stdout == ""
         assert leaks(result) == []
 
@@ -598,7 +645,11 @@ class TestManifestMd5:
     def test_staged_ledger_row_passes(self, repo):
         with repo.manifest.open("a") as f:
             f.write("zz_another,NONE,\n")
-        repo.stage("TODO.md", ledger("0" * 32) + f"| 2026-01-02 | `{repo.manifest_md5()}` | row added |\n")
+        repo.stage(
+            "TODO.md",
+            ledger("0" * 32)
+            + f"| 2026-01-02 | `{repo.manifest_md5()}` | row added |\n",
+        )
         assert repo.check().returncode == 0
 
     def test_unstaged_ledger_row_does_not_count(self, repo):
@@ -654,7 +705,9 @@ class TestHoldout:
         self.append_row(held.holdout)
         held.stage(
             "TODO.md",
-            ledger(held.manifest_md5()) + "\n" + ledger("0" * 32, "holdout md5")
+            ledger(held.manifest_md5())
+            + "\n"
+            + ledger("0" * 32, "holdout md5")
             + f"| 2026-01-02 | `{held.holdout_md5()}` | row added |\n",
         )
         assert held.check().returncode == 0
@@ -686,9 +739,14 @@ class TestHoldout:
         assert result.returncode == 0
         assert "holdout checks skipped" in result.stderr
 
-    @pytest.mark.parametrize("args", [[], ["--text", "feat: clean"]], ids=["staged", "text"])
+    @pytest.mark.parametrize(
+        "args", [[], ["--text", "feat: clean"]], ids=["staged", "text"]
+    )
     def test_missing_holdout_with_ledger_rows_blocks(self, repo, args):
-        repo.stage("TODO.md", ledger(repo.manifest_md5()) + "\n" + ledger("0" * 32, "holdout md5"))
+        repo.stage(
+            "TODO.md",
+            ledger(repo.manifest_md5()) + "\n" + ledger("0" * 32, "holdout md5"),
+        )
         result = repo.check(*args)
         assert result.returncode == 1
         assert "no holdout manifest, but its md5 ledger has rows" in result.stdout
@@ -748,19 +806,24 @@ class TestConfig:
 
     def test_public_values_pass(self, repo):
         repo.stage(
-            "notes.md", f"{s.CONFIG_REGION} {s.CONFIG_SHEET_TAB_ID} {s.CONFIG_AR_REPO}\n"
+            "notes.md",
+            f"{s.CONFIG_REGION} {s.CONFIG_SHEET_TAB_ID} {s.CONFIG_AR_REPO}\n",
         )
         assert repo.check().returncode == 0
 
     def test_empty_values_are_skipped(self, repo):
-        repo.config.write_text('PROJECT_ID=""\nSERVICE_URL=\nIAP_MEMBERS=\'\'\n')
+        repo.config.write_text("PROJECT_ID=\"\"\nSERVICE_URL=\nIAP_MEMBERS=''\n")
         repo.stage("notes.md", "nothing\n")
         result = repo.check()
         assert result.returncode == 0
         assert "config checks skipped" not in result.stderr
 
     def test_a_message_and_text_are_checked(self, repo):
-        assert blocked(repo.check("--text", f"docs: {s.CONFIG_GROUP}"), "config_iap_members", "text:1")
+        assert blocked(
+            repo.check("--text", f"docs: {s.CONFIG_GROUP}"),
+            "config_iap_members",
+            "text:1",
+        )
 
     @pytest.mark.parametrize(
         "line",
@@ -816,15 +879,29 @@ class TestWrappers:
 
     def commit(self, repo, message: str):
         return subprocess.run(
-            ["git", *GIT_IDENTITY, "-c", "core.hooksPath=hooks", "commit", "-q", "-m", message],
-            cwd=repo.path, env=git_env(), capture_output=True, text=True,
+            [
+                "git",
+                *GIT_IDENTITY,
+                "-c",
+                "core.hooksPath=hooks",
+                "commit",
+                "-q",
+                "-m",
+                message,
+            ],
+            cwd=repo.path,
+            env=git_env(),
+            capture_output=True,
+            text=True,
         )
 
     def test_pre_commit_blocks(self, hooked):
         hooked.stage("notes.md", f"try {s.CODE_SHAPED}\n")
         result = self.commit(hooked, "docs: notes")
         assert result.returncode != 0
-        assert "private value (code_shaped) in notes.md:1" in result.stderr  # git routes hook output there
+        assert (
+            "private value (code_shaped) in notes.md:1" in result.stderr
+        )  # git routes hook output there
         assert hooked.git("diff", "--cached", "--name-only").strip() == "notes.md"
 
     def test_commit_msg_blocks(self, hooked):
@@ -864,8 +941,19 @@ class TestWrappers:
 
 @pytest.mark.parametrize(
     "value",
-    [None, "", "  ", "abc", " a b c ", "a\tb\nc", "a b", "0012 34", "x-y/z",
-     s.COMPOUND_PRINTED, s.KEY.lower()],
+    [
+        None,
+        "",
+        "  ",
+        "abc",
+        " a b c ",
+        "a\tb\nc",
+        "a b",
+        "0012 34",
+        "x-y/z",
+        s.COMPOUND_PRINTED,
+        s.KEY.lower(),
+    ],
 )
 def test_normalise_matches_the_catalogue(value):
     assert check_private.normalise(value) == normalise(value)

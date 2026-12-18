@@ -98,7 +98,7 @@ class TestResolveMiss:
 def corrupt(code: str) -> list[str]:
     """Every single confusion-pair misreading of a code."""
     return [
-        code[:i] + CONFUSIONS[ch] + code[i + 1:]
+        code[:i] + CONFUSIONS[ch] + code[i + 1 :]
         for i, ch in enumerate(code)
         if ch in CONFUSIONS
     ]
@@ -107,8 +107,7 @@ def corrupt(code: str) -> list[str]:
 class TestResolveCorrected:
     def test_recovers_a_corrupted_code(self, catalogue):
         code = next(
-            k for k in catalogue
-            if any(art_lookup(c) is None for c in corrupt(k))
+            k for k in catalogue if any(art_lookup(c) is None for c in corrupt(k))
         )
         misread = next(c for c in corrupt(code) if art_lookup(c) is None)
 
@@ -209,8 +208,12 @@ class TestCorrectionSafety:
             print(f"    {misread} -> {got}, should have been {original}")
 
         return {
-            "total": total, "recovered": recovered, "wrong": wrong,
-            "ambiguous": ambiguous, "missed": missed, "exact": exact,
+            "total": total,
+            "recovered": recovered,
+            "wrong": wrong,
+            "ambiguous": ambiguous,
+            "missed": missed,
+            "exact": exact,
         }
 
     def test_never_corrects_to_the_wrong_garment(self, sweep):
@@ -225,6 +228,9 @@ class TestCorrectionSafety:
 
     def test_nothing_silently_disappears(self, sweep):
         assert sweep["total"] == (
-            sweep["recovered"] + sweep["wrong"]
-            + sweep["ambiguous"] + sweep["missed"] + sweep["exact"]
+            sweep["recovered"]
+            + sweep["wrong"]
+            + sweep["ambiguous"]
+            + sweep["missed"]
+            + sweep["exact"]
         )

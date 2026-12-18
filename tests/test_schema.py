@@ -9,8 +9,12 @@ from psycopg.types.json import Jsonb
 from labels.schemas import ArtNumberReading
 from tests import synthetic as s
 
-CLEAN_READING = ArtNumberReading(art_number_raw=s.SPLIT_SI_9, art_legible="clear").model_dump()
-EMPTY_READING = ArtNumberReading(art_number_raw=None, art_legible="not_visible").model_dump()
+CLEAN_READING = ArtNumberReading(
+    art_number_raw=s.SPLIT_SI_9, art_legible="clear"
+).model_dump()
+EMPTY_READING = ArtNumberReading(
+    art_number_raw=None, art_legible="not_visible"
+).model_dump()
 SELECT_STORED = "SELECT value_shown, reading FROM items WHERE id = %s"
 
 NOW = datetime.now(UTC)
@@ -43,12 +47,18 @@ def _insert(conn: psycopg.Connection, **columns: object) -> UUID:
 
 def test_a_row_stores(pg_conn: psycopg.Connection):
     item_id = _insert(pg_conn)
-    assert pg_conn.execute(SELECT_STORED, (item_id,)).fetchone() == (s.SPLIT_SI_9, CLEAN_READING)
+    assert pg_conn.execute(SELECT_STORED, (item_id,)).fetchone() == (
+        s.SPLIT_SI_9,
+        CLEAN_READING,
+    )
 
 
 def test_an_empty_read_stores(pg_conn: psycopg.Connection):
     item_id = _insert(pg_conn, reading=EMPTY_READING, value_shown=None)
-    assert pg_conn.execute(SELECT_STORED, (item_id,)).fetchone() == (None, EMPTY_READING)
+    assert pg_conn.execute(SELECT_STORED, (item_id,)).fetchone() == (
+        None,
+        EMPTY_READING,
+    )
 
 
 def test_a_confirmed_row_stores(pg_conn: psycopg.Connection):
@@ -66,7 +76,10 @@ BAD_ROWS = [
     pytest.param({"value_shown": ""}, id="value_shown is the empty string"),
     pytest.param({**CONFIRMED, "outcome": None}, id="confirm without outcome"),
     pytest.param({**CONFIRMED, "final_value": None}, id="confirm without final_value"),
-    pytest.param({"final_value": s.SPLIT_SI_8, "outcome": "edited"}, id="confirm without confirmed_at"),
+    pytest.param(
+        {"final_value": s.SPLIT_SI_8, "outcome": "edited"},
+        id="confirm without confirmed_at",
+    ),
     pytest.param(
         {**CONFIRMED, "reading": EMPTY_READING, "value_shown": None},
         id="confirm on an empty read",

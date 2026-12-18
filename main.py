@@ -32,8 +32,9 @@ def cli() -> None:
         ap.error(str(exc))
     except Exception as exc:
         # A missing API key or a failed call: type and message, no traceback.
-        ap.exit(1, f"{ap.prog}: could not read the label: "
-                   f"{type(exc).__name__}: {exc}\n")
+        ap.exit(
+            1, f"{ap.prog}: could not read the label: {type(exc).__name__}: {exc}\n"
+        )
     print(json.dumps(asdict(extraction), indent=2))
 
 

@@ -46,7 +46,9 @@ _DECLARED_AS = {
 # media type (ADR-0008, D3).
 NO_PHOTO = "Add a photo of the label showing the ART number."
 NOT_AN_IMAGE = "That file isn't a photo we can read. Use a JPEG, PNG or WebP."
-TOO_LARGE = "That photo is too large. Take it again at the camera's standard resolution."
+TOO_LARGE = (
+    "That photo is too large. Take it again at the camera's standard resolution."
+)
 PHOTO_NOT_SAVED = "The photo couldn't be saved. Try again."
 READ_FAILED = "The label couldn't be read. Try again."
 READ_NOT_SAVED = "The read couldn't be saved. Try again."
@@ -136,7 +138,10 @@ def _read(f: UploadFile | None):
         raise UnsupportedImageType(f"Unsupported image type: {media_type}")
     data = f.file.read()
     size = _check_image(data, media_type)
-    return (data, media_type), size  # the client's filename is unused: source is the item ID
+    return (
+        data,
+        media_type,
+    ), size  # the client's filename is unused: source is the item ID
 
 
 class ItemCreated(BaseModel):
@@ -161,7 +166,9 @@ def _route(endpoint) -> str:
     APIRoute the router puts in scope["route"], which names the route in the
     unhandled-error line (app/errors.py). So both spell it the same way, and
     no route takes the request to find it."""
-    (route,) = [r for r in router.routes if isinstance(r, APIRoute) and r.endpoint is endpoint]
+    (route,) = [
+        r for r in router.routes if isinstance(r, APIRoute) and r.endpoint is endpoint
+    ]
     return f"{','.join(sorted(route.methods or ()))} {route.path}"
 
 
@@ -170,8 +177,13 @@ def _log_failure(route: str, step: str, exc: Exception) -> None:
     the step and the exception's class, never its message, which can carry
     values (ADR-0009, D3)."""
     error = type(exc).__name__
-    logger.error("%s failed: step=%s error=%s", route, step, error,
-                 extra={"json_fields": {"route": route, "step": step, "error": error}})
+    logger.error(
+        "%s failed: step=%s error=%s",
+        route,
+        step,
+        error,
+        extra={"json_fields": {"route": route, "step": step, "error": error}},
+    )
 
 
 def _ms_since(started: float) -> int:
@@ -185,10 +197,19 @@ CreateStatus = Literal["ok", "photo_failed", "read_failed", "insert_failed"]
 # needs_review or catalogue_match, which would make the review rate readable
 # mid-trial (ADR-0007). A key the request never reached is null.
 RECORD_FIELDS = (
-    "status", "error", "legibility",
-    "commit", "prompt", "model", "reported_model",
-    "read_ms", *USAGE_FIELDS,
-    "upload_bytes", "width", "height", "rotated",
+    "status",
+    "error",
+    "legibility",
+    "commit",
+    "prompt",
+    "model",
+    "reported_model",
+    "read_ms",
+    *USAGE_FIELDS,
+    "upload_bytes",
+    "width",
+    "height",
+    "rotated",
 )
 
 
@@ -335,7 +356,10 @@ def confirm_item(item_id: UUID, body: ConfirmRequest) -> SheetOutcome:
     try:
         with db.connect() as conn:
             result = db.confirm_item(
-                conn, item_id=item_id, final_value=final_value, confirmed_at=datetime.now(UTC)
+                conn,
+                item_id=item_id,
+                final_value=final_value,
+                confirmed_at=datetime.now(UTC),
             )
     except Exception as exc:
         _log_failure(route, "confirm", exc)

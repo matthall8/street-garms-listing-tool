@@ -59,13 +59,19 @@ def main() -> int:
                 agree += 1
             else:
                 disagree += 1
-                mismatches.append(f"{art:16} got {p.season} {p.year}  want {want[1]} {want[0]}  {name}")
+                mismatches.append(
+                    f"{art:16} got {p.season} {p.year}  want {want[1]} {want[0]}  {name}"
+                )
 
     checkable = agree + disagree
-    print(f"rows={agree + disagree + no_claim + unparsed}  agree={agree}  "
-          f"disagree={disagree}  no-season-in-name={no_claim}  unparsed={unparsed}")
+    print(
+        f"rows={agree + disagree + no_claim + unparsed}  agree={agree}  "
+        f"disagree={disagree}  no-season-in-name={no_claim}  unparsed={unparsed}"
+    )
     if checkable:
-        print(f"season/year accuracy on checkable rows: {agree}/{checkable} = {agree / checkable:.1%}")
+        print(
+            f"season/year accuracy on checkable rows: {agree}/{checkable} = {agree / checkable:.1%}"
+        )
     print("formats:", dict(formats))
 
     for line in mismatches[:25]:

@@ -24,27 +24,46 @@ from labels.transcribe import (
     SETTINGS_RECORD,
 )
 
-VALID = {"art_number_raw": None, "art_legible": "not_visible", "ambiguous_characters": []}
+VALID = {
+    "art_number_raw": None,
+    "art_legible": "not_visible",
+    "ambiguous_characters": [],
+}
 INVALID = {"art_number_raw": None, "art_legible": "not a legibility"}
 REPORTED = "reported-model-name"
 
 
 def message(body: dict, tool_input: dict) -> httpx.Response:
     """A Messages API response calling the output tool with `tool_input`."""
-    return httpx.Response(200, json={
-        "id": "msg_test", "type": "message", "role": "assistant", "model": REPORTED,
-        "content": [{"type": "tool_use", "id": "toolu_test",
-                     "name": body["tools"][0]["name"], "input": tool_input}],
-        "stop_reason": "tool_use", "stop_sequence": None,
-        "usage": {"input_tokens": 10, "output_tokens": 5},
-    })
+    return httpx.Response(
+        200,
+        json={
+            "id": "msg_test",
+            "type": "message",
+            "role": "assistant",
+            "model": REPORTED,
+            "content": [
+                {
+                    "type": "tool_use",
+                    "id": "toolu_test",
+                    "name": body["tools"][0]["name"],
+                    "input": tool_input,
+                }
+            ],
+            "stop_reason": "tool_use",
+            "stop_sequence": None,
+            "usage": {"input_tokens": 10, "output_tokens": 5},
+        },
+    )
 
 
 def server_error() -> httpx.Response:
     # retry-after-ms keeps the SDK's backoff to a millisecond.
-    return httpx.Response(500, headers={"retry-after-ms": "1"},
-                          json={"type": "error", "error": {"type": "api_error",
-                                                           "message": "test"}})
+    return httpx.Response(
+        500,
+        headers={"retry-after-ms": "1"},
+        json={"type": "error", "error": {"type": "api_error", "message": "test"}},
+    )
 
 
 @pytest.fixture
@@ -70,8 +89,11 @@ def api(monkeypatch):
         return reply(json.loads(request.content))
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-real")
-    monkeypatch.setattr(provider_module, "create_async_http_client",
-                        lambda *a, **k: httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(
+        provider_module,
+        "create_async_http_client",
+        lambda *a, **k: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
     transcribe.get_art_agent.cache_clear()
     yield fake
     transcribe.get_art_agent.cache_clear()
@@ -96,15 +118,27 @@ class TestRequestBody:
         read()
         [body] = api.bodies
         # No thinking and no output_config: the model's defaults apply.
-        assert sorted(body) == ["max_tokens", "messages", "model", "stream", "system",
-                                "tool_choice", "tools"]
+        assert sorted(body) == [
+            "max_tokens",
+            "messages",
+            "model",
+            "stream",
+            "system",
+            "tool_choice",
+            "tools",
+        ]
 
     def test_the_settings_are_the_values_sent_before(self, api):
         read()
         [body] = api.bodies
-        assert {k: body[k] for k in ("model", "max_tokens", "stream", "tool_choice")} == {
-            "model": ART_MODEL.removeprefix("anthropic:"), "max_tokens": 4096,
-            "stream": False, "tool_choice": {"type": "any"}}
+        assert {
+            k: body[k] for k in ("model", "max_tokens", "stream", "tool_choice")
+        } == {
+            "model": ART_MODEL.removeprefix("anthropic:"),
+            "max_tokens": 4096,
+            "stream": False,
+            "tool_choice": {"type": "any"},
+        }
 
     def test_the_prompt_user_message_and_photo_are_sent(self, api):
         read()
@@ -162,7 +196,10 @@ class TestReadArt:
         assert (usage.requests, usage.input_tokens, usage.output_tokens) == (1, 10, 5)
 
     def test_an_output_retry_counts_as_a_request(self, api):
-        api.replies = [lambda body: message(body, INVALID), lambda body: message(body, VALID)]
+        api.replies = [
+            lambda body: message(body, INVALID),
+            lambda body: message(body, VALID),
+        ]
         assert read().usage.requests == 2
 
     def test_an_http_retry_does_not(self, api):

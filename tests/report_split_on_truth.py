@@ -49,7 +49,9 @@ def main() -> int:
         line, base = r["expected_art_line"], r["expected_art_base"]
         # exact cell values: a stray space in the base or a sentinel shows as a
         # mismatch; split_art_line() strips the line's ends, so that is counted
-        found = tuple(f"{c} {r[c] or 'blank'}" for c in COLUMNS if r[c] in ("", UNKNOWN))
+        found = tuple(
+            f"{c} {r[c] or 'blank'}" for c in COLUMNS if r[c] in ("", UNKNOWN)
+        )
         if found:
             group = "excluded"
         elif line == base == NO_ART_NUMBER:
@@ -66,14 +68,18 @@ def main() -> int:
             else:
                 group = "base differs"
             if group != "base matches" or found:
-                detail.append(f"{r['id']}  line {shape(line)}  expected {shape(base)}  "
-                              f"split {shape(split.art_base or '')}  problems {', '.join(found) or '-'}")
+                detail.append(
+                    f"{r['id']}  line {shape(line)}  expected {shape(base)}  "
+                    f"split {shape(split.art_base or '')}  problems {', '.join(found) or '-'}"
+                )
         groups[group] += 1
         problems.update((group, p) for p in found)
 
     assert sum(groups.values()) == len(rows), "a row was not counted"
 
-    print(f"manifest md5={hashlib.md5(MANIFEST.read_bytes()).hexdigest()}  rows={len(rows)}")
+    print(
+        f"manifest md5={hashlib.md5(MANIFEST.read_bytes()).hexdigest()}  rows={len(rows)}"
+    )
     for g in GROUPS:
         print(f"{g}: {groups[g]}")
         for (pg, p), n in sorted(problems.items()):

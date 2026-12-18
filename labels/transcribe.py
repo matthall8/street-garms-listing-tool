@@ -39,8 +39,13 @@ NOT_SENT = "not sent (model default)"
 # A read's model requests (output retries included, the SDK's HTTP retries
 # not) and tokens, from its run result: the eval reports' usage and the trial
 # record's.
-USAGE_FIELDS = ("requests", "input_tokens", "output_tokens", "cache_read_tokens",
-                "cache_write_tokens")
+USAGE_FIELDS = (
+    "requests",
+    "input_tokens",
+    "output_tokens",
+    "cache_read_tokens",
+    "cache_write_tokens",
+)
 
 # The run header's `model_settings`: what the request sets, and the retries
 # around it.
@@ -156,11 +161,13 @@ def get_art_agent(model: str = ART_MODEL) -> Agent[None, ArtNumberReading]:
 
     Cached per model so the eval harness can compare models in one run.
     """
-    return Agent(build_model(model),
-                 system_prompt=ART_PROMPT,
-                 model_settings=MODEL_SETTINGS,
-                 output_type=ArtNumberReading,
-                 retries={"output": OUTPUT_RETRIES})
+    return Agent(
+        build_model(model),
+        system_prompt=ART_PROMPT,
+        model_settings=MODEL_SETTINGS,
+        output_type=ArtNumberReading,
+        retries={"output": OUTPUT_RETRIES},
+    )
 
 
 @dataclass(frozen=True)
@@ -170,6 +177,7 @@ class ArtRead:
     `usage.requests` counts model requests, output retries included. The
     SDK's HTTP retries happen inside one request and aren't counted.
     """
+
     reading: ArtNumberReading
     model_name: str | None  # as the API reports it
     usage: RunUsage
@@ -183,13 +191,19 @@ def read_art(data: bytes, media_type: str, model: str = ART_MODEL) -> ArtRead:
     so this is where the photo is turned upright.
     """
     sent, sent_type = upright(data, media_type)
-    result = get_art_agent(model).run_sync([
-        ART_USER_MESSAGE,
-        BinaryContent(data=sent, media_type=sent_type),
-    ])
+    result = get_art_agent(model).run_sync(
+        [
+            ART_USER_MESSAGE,
+            BinaryContent(data=sent, media_type=sent_type),
+        ]
+    )
     # upright() returns its input object when it doesn't rotate.
-    return ArtRead(result.output, result.response.model_name, result.usage,
-                   rotated=sent is not data)
+    return ArtRead(
+        result.output,
+        result.response.model_name,
+        result.usage,
+        rotated=sent is not data,
+    )
 
 
 def transcribe_art(

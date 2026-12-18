@@ -75,7 +75,7 @@ def misread_pair(catalogue) -> tuple[str, str]:
         for i, ch in enumerate(code):
             if ch not in CONFUSIONS:
                 continue
-            misread = code[:i] + CONFUSIONS[ch] + code[i + 1:]
+            misread = code[:i] + CONFUSIONS[ch] + code[i + 1 :]
             if art_lookup(misread) is None and _parses_cleanly(misread):
                 return misread, code
     pytest.skip("no clean misread/real pair available")
@@ -99,7 +99,8 @@ def pg_conn() -> Iterator[psycopg.Connection]:
         schema = sql.Identifier(f"test_{uuid4().hex}")
         conn.execute(sql.SQL("CREATE SCHEMA {}").format(schema))
         conn.execute(sql.SQL("SET search_path TO {}").format(schema))
-        conn.execute(SCHEMA_SQL.read_bytes())  # the file as-is, as deploy/README.md applies it
+        conn.execute(
+            SCHEMA_SQL.read_bytes()
+        )  # the file as-is, as deploy/README.md applies it
         yield conn
         conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(schema))
-
