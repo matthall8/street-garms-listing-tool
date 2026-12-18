@@ -8,8 +8,11 @@ would have no effect.
 """
 
 from dataclasses import asdict
+from io import BytesIO
 
 import pytest
+from PIL import Image
+from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.usage import RunUsage
 
 from labels import pipeline
@@ -67,10 +70,15 @@ class TestNeedsReview:
         assert run(clean_code, legibility=legibility).needs_review is True
 
     def test_ambiguous_characters_flag(self, run, clean_code):
-        assert run(
-            clean_code,
-            ambiguous=[AmbiguousCharacter(position=1, reading="0", alternative="O")],
-        ).needs_review is True
+        assert (
+            run(
+                clean_code,
+                ambiguous=[
+                    AmbiguousCharacter(position=1, reading="0", alternative="O")
+                ],
+            ).needs_review
+            is True
+        )
 
     def test_undecodable_code_flags(self, run):
         assert run("!!!not-a-code!!!").needs_review is True
@@ -100,7 +108,7 @@ class TestNeedsReview:
         flagging every one would make the flag meaningless."""
         missing = clean_code[:-1] + ("Z" if clean_code[-1] != "Z" else "Y")
         result = run(missing)
-        assert result.catalogue_match == "miss"
+        assert result.catalogue_match == "no_key"
         assert result.needs_review is False
 
 
@@ -108,24 +116,52 @@ class TestNeedsReviewSynthetic:
     """Test Needs Review using synthetic data, to allow for CI testing without making
     private data public.
     """
+
     # One clean code per format family: an exact hit that decodes with a
     # format, a year and no flags
     BASELINES = [
-        s.GATE_SI_NUMERIC, s.GATE_SI_ALPHA, s.GATE_CP_TRANSITIONAL, s.GATE_CP_MODERN,
+        s.GATE_SI_NUMERIC,
+        s.GATE_SI_ALPHA,
+        s.GATE_CP_TRANSITIONAL,
+        s.GATE_CP_MODERN,
     ]
 
     FAKE = {
-        s.GATE_SI_NUMERIC: {"ART": s.GATE_SI_NUMERIC, "Product Name": "GATE_SI_NUMERIC"},
+        s.GATE_SI_NUMERIC: {
+            "ART": s.GATE_SI_NUMERIC,
+            "Product Name": "GATE_SI_NUMERIC",
+        },
         s.GATE_SI_ALPHA: {"ART": s.GATE_SI_ALPHA, "Product Name": "GATE_SI_ALPHA"},
-        s.GATE_CP_TRANSITIONAL: {"ART": s.GATE_CP_TRANSITIONAL, "Product Name": "GATE_CP_TRANSITIONAL"},
+        s.GATE_CP_TRANSITIONAL: {
+            "ART": s.GATE_CP_TRANSITIONAL,
+            "Product Name": "GATE_CP_TRANSITIONAL",
+        },
         s.GATE_CP_MODERN: {"ART": s.GATE_CP_MODERN, "Product Name": "GATE_CP_MODERN"},
-        s.GATE_COUNTERFEIT_MARKER: {"ART": s.GATE_COUNTERFEIT_MARKER, "Product Name": "GATE_COUNTERFEIT_MARKER"},
-        s.GATE_COLLAB_LINE: {"ART": s.GATE_COLLAB_LINE, "Product Name": "GATE_COLLAB_LINE"},
+        s.GATE_COUNTERFEIT_MARKER: {
+            "ART": s.GATE_COUNTERFEIT_MARKER,
+            "Product Name": "GATE_COUNTERFEIT_MARKER",
+        },
+        s.GATE_COLLAB_LINE: {
+            "ART": s.GATE_COLLAB_LINE,
+            "Product Name": "GATE_COLLAB_LINE",
+        },
         s.GATE_NO_YEAR: {"ART": s.GATE_NO_YEAR, "Product Name": "GATE_NO_YEAR"},
-        s.GATE_CORRECTED_KEY: {"ART": s.GATE_CORRECTED_KEY, "Product Name": "GATE_CORRECTED_KEY"},
-        s.GATE_AMBIGUOUS_KEY_A: {"ART": s.GATE_AMBIGUOUS_KEY_A, "Product Name": "GATE_AMBIGUOUS_KEY_A"},
-        s.GATE_AMBIGUOUS_KEY_B: {"ART": s.GATE_AMBIGUOUS_KEY_B, "Product Name": "GATE_AMBIGUOUS_KEY_B"},
-        s.GATE_UNKNOWN_BRAND_GARMENT: {"ART": s.GATE_UNKNOWN_BRAND_GARMENT, "Product Name": "GATE_UNKNOWN_BRAND_GARMENT"},
+        s.GATE_CORRECTED_KEY: {
+            "ART": s.GATE_CORRECTED_KEY,
+            "Product Name": "GATE_CORRECTED_KEY",
+        },
+        s.GATE_AMBIGUOUS_KEY_A: {
+            "ART": s.GATE_AMBIGUOUS_KEY_A,
+            "Product Name": "GATE_AMBIGUOUS_KEY_A",
+        },
+        s.GATE_AMBIGUOUS_KEY_B: {
+            "ART": s.GATE_AMBIGUOUS_KEY_B,
+            "Product Name": "GATE_AMBIGUOUS_KEY_B",
+        },
+        s.GATE_UNKNOWN_BRAND_GARMENT: {
+            "ART": s.GATE_UNKNOWN_BRAND_GARMENT,
+            "Product Name": "GATE_UNKNOWN_BRAND_GARMENT",
+        },
     }
 
     @pytest.fixture(autouse=True)
@@ -139,7 +175,7 @@ class TestNeedsReviewSynthetic:
         """The baseline. If this flags, every other test here is meaningless."""
         result = run(code)
 
-        assert result.matched_art == code
+        assert result.resolved_key == code
         assert result.catalogue_match == "exact"
         assert result.legibility == "clear"
         assert result.all_reads == []
@@ -153,15 +189,23 @@ class TestNeedsReviewSynthetic:
         assert run(s.GATE_SI_ALPHA, legibility=legibility).needs_review is True
 
     def test_ambiguous_characters_flag(self, run):
-        assert run(
-            s.GATE_SI_NUMERIC,
-            ambiguous=[AmbiguousCharacter(position=1, reading="0", alternative="O")],
-        ).needs_review is True
+        assert (
+            run(
+                s.GATE_SI_NUMERIC,
+                ambiguous=[
+                    AmbiguousCharacter(position=1, reading="0", alternative="O")
+                ],
+            ).needs_review
+            is True
+        )
 
-    @pytest.mark.parametrize("code, flag", [
-        (s.GATE_COUNTERFEIT_MARKER, "possible-counterfeit-marker"),
-        (s.GATE_COLLAB_LINE, "collab-or-special-line-verify-season"),
-    ])
+    @pytest.mark.parametrize(
+        "code, flag",
+        [
+            (s.GATE_COUNTERFEIT_MARKER, "possible-counterfeit-marker"),
+            (s.GATE_COLLAB_LINE, "collab-or-special-line-verify-season"),
+        ],
+    )
     def test_a_parser_flag_alone_flags(self, run, code, flag):
         """A flag on a code that otherwise decodes cleanly: a format, a year
         and an exact hit, so only the flags clause can fire."""
@@ -203,7 +247,7 @@ class TestNeedsReviewSynthetic:
         result = run(s.GATE_CORRECTED_READ)
 
         assert result.catalogue_match == "corrected"
-        assert result.matched_art == s.GATE_CORRECTED_KEY
+        assert result.resolved_key == s.GATE_CORRECTED_KEY
         assert result.product_name == "GATE_CORRECTED_KEY"
         assert result.flags == []
         assert result.year is not None
@@ -215,7 +259,7 @@ class TestNeedsReviewSynthetic:
         result = run(s.GATE_AMBIGUOUS_READ)
 
         assert result.catalogue_match == "ambiguous"
-        assert result.matched_art is None
+        assert result.resolved_key is None
         assert result.flags == []
         assert result.year is not None
         assert result.needs_review is True
@@ -226,7 +270,7 @@ class TestNeedsReviewSynthetic:
         that rule changes this test."""
         result = run(s.GATE_MISS)
 
-        assert result.catalogue_match == "miss"
+        assert result.catalogue_match == "no_key"
         assert result.product_name is None
         assert result.flags == []
         assert result.year is not None
@@ -251,7 +295,7 @@ class TestNeedsReviewSynthetic:
         result = run(s.GATE_UNREADABLE_MARK)
 
         assert result.legibility == "clear"
-        assert result.catalogue_match == "miss"
+        assert result.catalogue_match == "no_key"
         assert result.flags == ["question_mark"]
         assert result.needs_review is True
 
@@ -266,22 +310,22 @@ class TestCatalogueWiring:
         result = run(clean_code)
         assert result.catalogue_match == "exact"
         assert result.product_name == catalogue[clean_code]["Product Name"]
-        assert result.matched_art == clean_code
+        assert result.resolved_key == clean_code
 
     def test_correction_reports_both_codes(self, run, misread_pair, catalogue):
         misread, real = misread_pair
         result = run(misread)
         assert result.art_number_raw == misread
-        assert result.matched_art == real
-        assert result.matched_art != result.art_number_raw
+        assert result.resolved_key == real
+        assert result.resolved_key != result.art_number_raw
         assert result.product_name == catalogue[real]["Product Name"]
 
     def test_miss_has_no_name_and_does_not_raise(self, run, clean_code):
         missing = clean_code[:-1] + ("Z" if clean_code[-1] != "Z" else "Y")
         result = run(missing)
-        assert result.catalogue_match == "miss"
+        assert result.catalogue_match == "no_key"
         assert result.product_name is None
-        assert result.matched_art is None
+        assert result.resolved_key is None
 
     @pytest.mark.parametrize("legibility", ["not_visible", "illegible"])
     def test_unusable_read_skips_the_catalogue(self, run, clean_code, legibility):
@@ -310,9 +354,7 @@ class TestFieldMapping:
             clean_code,
             ambiguous=[AmbiguousCharacter(position=5, reading="O", alternative="0")],
         )
-        assert result.all_reads == [
-            {"position": 5, "reading": "O", "alternative": "0"}
-        ]
+        assert result.all_reads == [{"position": 5, "reading": "O", "alternative": "0"}]
 
     def test_source_is_carried_through(self, run, clean_code):
         assert run(clean_code).source_image == "test.png"
@@ -337,7 +379,9 @@ class TestOneRead:
 
         def fake_transcribe(art):
             seen.append(art)
-            return art_read(ArtNumberReading(art_number_raw=clean_code, art_legible="clear"))
+            return art_read(
+                ArtNumberReading(art_number_raw=clean_code, art_legible="clear")
+            )
 
         monkeypatch.setattr(pipeline, "transcribe", fake_transcribe)
         extract_bytes(art=PHOTO, source="one.png")
@@ -351,9 +395,12 @@ class TestOneRead:
 
         calls = []
         monkeypatch.setattr(
-            T, "read_art",
-            lambda data, media_type, model=None: calls.append((data, media_type))
-            or art_read(ArtNumberReading(art_legible="not_visible")),
+            T,
+            "read_art",
+            lambda data, media_type, model=None: (
+                calls.append((data, media_type))
+                or art_read(ArtNumberReading(art_legible="not_visible"))
+            ),
         )
 
         T.transcribe(art=PHOTO)
@@ -372,8 +419,10 @@ class TestOneRead:
             T.transcribe_art(*PHOTO, model="test")
 
         [user] = [p for p in messages[0].parts if isinstance(p, UserPromptPart)]
-        assert user.content == [T.ART_USER_MESSAGE,
-                                BinaryContent(data=PHOTO[0], media_type=PHOTO[1])]
+        assert user.content == [
+            T.ART_USER_MESSAGE,
+            BinaryContent(data=PHOTO[0], media_type=PHOTO[1]),
+        ]
 
 
 class TestUnsupportedType:
@@ -382,8 +431,9 @@ class TestUnsupportedType:
     @pytest.fixture
     def sent(self, monkeypatch):
         calls = []
-        monkeypatch.setattr(pipeline, "extract_bytes",
-                            lambda art, source="": calls.append(art))
+        monkeypatch.setattr(
+            pipeline, "extract_bytes", lambda art, source="": calls.append(art)
+        )
         return calls
 
     @pytest.mark.parametrize("suffix", [".heic", ".HEIC", ".heif"])
@@ -394,7 +444,9 @@ class TestUnsupportedType:
             pipeline.extract(path)
         assert sent == []
 
-    def test_the_cli_exits_with_a_usage_error(self, sent, tmp_path, monkeypatch, capsys):
+    def test_the_cli_exits_with_a_usage_error(
+        self, sent, tmp_path, monkeypatch, capsys
+    ):
         import main
 
         path = (tmp_path / "label").with_suffix(".heic")
@@ -408,6 +460,50 @@ class TestUnsupportedType:
         assert sent == []
 
 
+class TestCliErrors:
+    """A missing key or a failed call ends the CLI with a message, not a traceback."""
+
+    @pytest.fixture
+    def cli(self, tmp_path, monkeypatch):
+        import main
+
+        path = (tmp_path / "label").with_suffix(".png")
+        out = BytesIO()
+        Image.new("RGB", (8, 8), (255, 255, 255)).save(out, format="PNG")
+        path.write_bytes(out.getvalue())
+        monkeypatch.setattr(main, "load_dotenv", lambda *args, **kwargs: False)
+        monkeypatch.setattr("sys.argv", ["main.py", str(path)])
+        return main.cli
+
+    def test_a_missing_key_exits_with_a_message(self, cli, monkeypatch, capsys):
+        from labels import transcribe as T
+
+        monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+        T.get_art_agent.cache_clear()
+        try:
+            with pytest.raises(SystemExit) as exit_:
+                cli()
+        finally:
+            T.get_art_agent.cache_clear()
+        out, err = capsys.readouterr()
+        assert exit_.value.code == 1
+        assert "could not read the label: UserError: " in err
+        assert "ANTHROPIC_API_KEY" in err
+        assert "Traceback" not in err and out == ""
+
+    def test_a_failed_call_exits_with_a_message(self, cli, monkeypatch, capsys):
+        def fail(art):
+            raise ModelHTTPError(503, "test-model", "overloaded")
+
+        monkeypatch.setattr(pipeline, "transcribe", fail)
+        with pytest.raises(SystemExit) as exit_:
+            cli()
+        out, err = capsys.readouterr()
+        assert exit_.value.code == 1
+        assert "could not read the label: ModelHTTPError: status_code: 503" in err
+        assert "Traceback" not in err and out == ""
+
+
 # ---------------------------------------------------------------------------
 # 5. from_reading() — what the eval replay and scorer call on a saved read
 # ---------------------------------------------------------------------------
@@ -418,8 +514,14 @@ class TestFromReading:
     Synthetic catalogue, so these run in CI."""
 
     FAKE = {
-        s.GATE_SI_NUMERIC: {"ART": s.GATE_SI_NUMERIC, "Product Name": "GATE_SI_NUMERIC"},
-        s.GATE_CORRECTED_KEY: {"ART": s.GATE_CORRECTED_KEY, "Product Name": "GATE_CORRECTED_KEY"},
+        s.GATE_SI_NUMERIC: {
+            "ART": s.GATE_SI_NUMERIC,
+            "Product Name": "GATE_SI_NUMERIC",
+        },
+        s.GATE_CORRECTED_KEY: {
+            "ART": s.GATE_CORRECTED_KEY,
+            "Product Name": "GATE_CORRECTED_KEY",
+        },
     }
 
     # One read per kind of result, with the catalogue status and gate verdict
@@ -427,7 +529,9 @@ class TestFromReading:
     READINGS = [
         pytest.param(
             ArtNumberReading(art_number_raw=s.GATE_SI_NUMERIC, art_legible="clear"),
-            "exact", False, id="exact",
+            "exact",
+            False,
+            id="exact",
         ),
         pytest.param(
             ArtNumberReading(
@@ -437,19 +541,27 @@ class TestFromReading:
                     AmbiguousCharacter(position=4, reading="5", alternative="S")
                 ],
             ),
-            "exact", True, id="flagged",
+            "exact",
+            True,
+            id="flagged",
         ),
         pytest.param(
             ArtNumberReading(art_number_raw=s.GATE_CORRECTED_READ, art_legible="clear"),
-            "corrected", True, id="corrected",
+            "corrected",
+            True,
+            id="corrected",
         ),
         pytest.param(
             ArtNumberReading(art_number_raw=s.GATE_MISS, art_legible="clear"),
-            "miss", False, id="miss",
+            "no_key",
+            False,
+            id="no_key",
         ),
         pytest.param(
             ArtNumberReading(art_legible="not_visible"),
-            "no_art_number", True, id="nothing-read",
+            "no_art_number",
+            True,
+            id="nothing-read",
         ),
     ]
 
@@ -466,7 +578,9 @@ class TestFromReading:
             raise AssertionError("from_reading() called transcribe()")
 
         monkeypatch.setattr(pipeline, "transcribe", no_transcribe)
-        reading = ArtNumberReading(art_number_raw=s.GATE_SI_NUMERIC, art_legible="clear")
+        reading = ArtNumberReading(
+            art_number_raw=s.GATE_SI_NUMERIC, art_legible="clear"
+        )
         result = from_reading(reading, source="saved.json")
 
         assert result.catalogue_match == "exact"
@@ -478,9 +592,7 @@ class TestFromReading:
     ):
         """One gate, two entry points: a replay of a saved read must get what
         the app got from the same read."""
-        monkeypatch.setattr(
-            pipeline, "transcribe", lambda art: art_read(reading)
-        )
+        monkeypatch.setattr(pipeline, "transcribe", lambda art: art_read(reading))
         replayed = from_reading(reading, source="test.png")
 
         assert replayed.catalogue_match == status
@@ -499,10 +611,16 @@ class TestSplitWiring:
     so these run in CI."""
 
     FAKE = {
-        s.GATE_SI_NUMERIC: {"ART": s.GATE_SI_NUMERIC, "Product Name": "GATE_SI_NUMERIC"},
+        s.GATE_SI_NUMERIC: {
+            "ART": s.GATE_SI_NUMERIC,
+            "Product Name": "GATE_SI_NUMERIC",
+        },
         s.GATE_CP_MODERN: {"ART": s.GATE_CP_MODERN, "Product Name": "GATE_CP_MODERN"},
         s.GATE_FUSED_KEY: {"ART": s.GATE_FUSED_KEY, "Product Name": "GATE_FUSED_KEY"},
-        s.GATE_TRUNCATED_CP: {"ART": s.GATE_TRUNCATED_CP, "Product Name": "GATE_TRUNCATED_CP"},
+        s.GATE_TRUNCATED_CP: {
+            "ART": s.GATE_TRUNCATED_CP,
+            "Product Name": "GATE_TRUNCATED_CP",
+        },
     }
 
     @pytest.fixture(autouse=True)
@@ -530,7 +648,7 @@ class TestSplitWiring:
         assert result.art_number_raw == line
         assert result.art_base == base
         assert result.catalogue_match == "exact"
-        assert result.matched_art == base
+        assert result.resolved_key == base
         assert result.decoded == parse(base).label
         assert result.year == parse(base).year
         assert result.flags == []
@@ -569,7 +687,11 @@ class TestSplitWiring:
         "line, candidate, problem",
         [
             (s.GATE_FUSED_KEY + "/" + s.SPLIT_COLOUR, s.GATE_FUSED_KEY, "base_shape"),
-            ("ART. " + s.GATE_TRUNCATED_CP + " " + s.SPLIT_CP_FABRIC, s.GATE_TRUNCATED_CP, "art_unmatched"),
+            (
+                "ART. " + s.GATE_TRUNCATED_CP + " " + s.SPLIT_CP_FABRIC,
+                s.GATE_TRUNCATED_CP,
+                "art_unmatched",
+            ),
         ],
         ids=["base_shape", "no_family"],
     )
@@ -583,14 +705,16 @@ class TestSplitWiring:
 
         assert result.art_base is None
         assert result.catalogue_match == "exact"
-        assert result.matched_art == candidate
+        assert result.resolved_key == candidate
         assert problem in result.flags
         assert result.needs_review is True
 
     def test_a_failed_split_is_not_decoded(self, run):
         """parse() gets "" when the split fails, so nothing is decoded from a
         base the split rejected."""
-        assert parse(s.GATE_FUSED_KEY).year is not None  # the premise: the line alone decodes
+        assert (
+            parse(s.GATE_FUSED_KEY).year is not None
+        )  # the premise: the line alone decodes
         result = run(s.GATE_FUSED_KEY)
 
         assert result.decoded == "Unrecognised"
@@ -606,5 +730,5 @@ class TestSplitWiring:
         assert result.art_base == s.GATE_CP_ZERO_FOR_O
         assert parse(s.GATE_CP_ZERO_FOR_O).format is None
         assert result.catalogue_match == "corrected"
-        assert result.matched_art == s.GATE_CP_MODERN
+        assert result.resolved_key == s.GATE_CP_MODERN
         assert result.needs_review is True

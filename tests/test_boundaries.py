@@ -11,12 +11,21 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCES = sorted([*(ROOT / "labels").rglob("*.py"), *(ROOT / "app").rglob("*.py"), ROOT / "main.py"])
+SOURCES = sorted(
+    [*(ROOT / "labels").rglob("*.py"), *(ROOT / "app").rglob("*.py"), ROOT / "main.py"]
+)
 
 # Each external client, and the one module allowed to import it (ADR-0008, D8).
 MODEL_CLIENTS = (
-    "pydantic_ai", "anthropic", "openai", "httpx", "requests", "urllib.request",
-    "urllib3", "http.client", "aiohttp",
+    "pydantic_ai",
+    "anthropic",
+    "openai",
+    "httpx",
+    "requests",
+    "urllib.request",
+    "urllib3",
+    "http.client",
+    "aiohttp",
 )
 API_CLIENTS = {
     **dict.fromkeys(MODEL_CLIENTS, "labels/transcribe.py"),
@@ -39,7 +48,11 @@ def _imports(path: Path) -> list[tuple[int, str]]:
     `from a import b` yields both a and a.b, since b may be a submodule.
     Relative imports are resolved against the file's package.
     """
-    package = _module(path) if path.name == "__init__.py" else _module(path).rpartition(".")[0]
+    package = (
+        _module(path)
+        if path.name == "__init__.py"
+        else _module(path).rpartition(".")[0]
+    )
     found = []
     for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
         if isinstance(node, ast.Import):
@@ -47,7 +60,11 @@ def _imports(path: Path) -> list[tuple[int, str]]:
         elif isinstance(node, ast.ImportFrom):
             base = node.module or ""
             if node.level:
-                anchor = package.rsplit(".", node.level - 1)[0] if node.level > 1 else package
+                anchor = (
+                    package.rsplit(".", node.level - 1)[0]
+                    if node.level > 1
+                    else package
+                )
                 base = f"{anchor}.{base}" if base else anchor
             found.append((node.lineno, base))
             found += [(node.lineno, f"{base}.{alias.name}") for alias in node.names]
@@ -86,11 +103,14 @@ class TestImportGraph:
         others = [p for p in SOURCES if p != ROOT / owner]
         bad = _violations(others, lambda name: _within(name, client))
         assert not bad, (
-            f"ADR-0008, D8: {owner} is the only importer of {client}.\n" + "\n".join(bad)
+            f"ADR-0008, D8: {owner} is the only importer of {client}.\n"
+            + "\n".join(bad)
         )
 
     def test_schemas_imports_nothing_of_ours(self):
-        bad = _violations([_source("labels/schemas.py")], lambda name: _within(name, "labels"))
+        bad = _violations(
+            [_source("labels/schemas.py")], lambda name: _within(name, "labels")
+        )
         assert not bad, (
             "CLAUDE.md, Flow: schemas.py is shared vocabulary and imports "
             "nothing of ours.\n" + "\n".join(bad)
@@ -120,7 +140,9 @@ class TestImportGraph:
                 lambda name, top=top: _within(name, top),
             )
         ]
-        assert not bad, "CLAUDE.md, Flow: nothing imports app/ or main.py.\n" + "\n".join(bad)
+        assert not bad, (
+            "CLAUDE.md, Flow: nothing imports app/ or main.py.\n" + "\n".join(bad)
+        )
 
 
 def _agent_calls(path: Path) -> list[ast.Call]:
@@ -151,7 +173,9 @@ class TestSharedTimeout:
     def test_every_agent_passes_model_settings(self):
         path = _source("labels/transcribe.py")
         calls = _agent_calls(path)
-        assert calls, "no Agent(...) call found in labels/transcribe.py: update this test"
+        assert calls, (
+            "no Agent(...) call found in labels/transcribe.py: update this test"
+        )
         bad = [
             f"labels/transcribe.py:{call.lineno} Agent(...) without model_settings=MODEL_SETTINGS"
             for call in calls
@@ -177,16 +201,22 @@ class TestExplicitRetries:
     def test_every_agent_sets_its_output_retries(self):
         path = _source("labels/transcribe.py")
         calls = _agent_calls(path)
-        assert calls, "no Agent(...) call found in labels/transcribe.py: update this test"
+        assert calls, (
+            "no Agent(...) call found in labels/transcribe.py: update this test"
+        )
         bad = [
             f"labels/transcribe.py:{call.lineno} Agent(...) without retries={{'output': OUTPUT_RETRIES}}"
             for call in calls
             if not any(
                 kw.arg == "retries"
                 and isinstance(kw.value, ast.Dict)
-                and any(isinstance(k, ast.Constant) and k.value == "output"
-                        and isinstance(v, ast.Name) and v.id == "OUTPUT_RETRIES"
-                        for k, v in zip(kw.value.keys, kw.value.values, strict=True))
+                and any(
+                    isinstance(k, ast.Constant)
+                    and k.value == "output"
+                    and isinstance(v, ast.Name)
+                    and v.id == "OUTPUT_RETRIES"
+                    for k, v in zip(kw.value.keys, kw.value.values, strict=True)
+                )
                 for kw in call.keywords
             )
         ]
@@ -198,10 +228,15 @@ class TestExplicitRetries:
     def test_the_client_retries_are_set(self):
         tree = ast.parse(_source("labels/transcribe.py").read_text())
         assigned = [
-            node for node in ast.walk(tree)
+            node
+            for node in ast.walk(tree)
             if isinstance(node, ast.Assign)
-            and any(isinstance(t, ast.Attribute) and t.attr == "max_retries" for t in node.targets)
-            and isinstance(node.value, ast.Name) and node.value.id == "CLIENT_RETRIES"
+            and any(
+                isinstance(t, ast.Attribute) and t.attr == "max_retries"
+                for t in node.targets
+            )
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "CLIENT_RETRIES"
         ]
         assert assigned, (
             "CLAUDE.md, Engineering constraints: set the Anthropic client's "

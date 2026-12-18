@@ -85,9 +85,9 @@ BASELINES = EVALS / "BASELINES.md"
 # The held-out set (ADR-0002): run only by --holdout, which prints totals only.
 HOLDOUT_MANIFEST = EVALS / "holdout" / "manifest.csv"
 HOLDOUT_PHOTOS = EVALS / "holdout" / "photos"
-HOLDOUT_REPEAT, HOLDOUT_WORKERS = 3, 1   # the eval run procedure's settings
-MIN_SIDES = 15      # the gate never runs on fewer garment-sides (ADR-0002)
-GATE_PERCENT = 80   # of garment-sides correct, rounded up (ADR-0002)
+HOLDOUT_REPEAT, HOLDOUT_WORKERS = 3, 1  # the eval run procedure's settings
+MIN_SIDES = 15  # the gate never runs on fewer garment-sides (ADR-0002)
+GATE_PERCENT = 80  # of garment-sides correct, rounded up (ADR-0002)
 # Between the code and the model, or scoring what comes back.
 PACKAGES = ("pydantic-ai", "anthropic", "pydantic", "pydantic-evals", "pillow")
 
@@ -125,9 +125,9 @@ class CorrectArtNumber(Evaluator):
 
         result = {
             "legibility": ctx.output.art_legible,
-            "kind": "negative" if is_negative else "positive"
+            "kind": "negative" if is_negative else "positive",
         }
-        
+
         if is_negative:
             # Correct means no code came back at all. Saying "illegible" rather
             # than "not_visible" is a lesser error, visible via the legibility label.
@@ -161,6 +161,7 @@ class CorrectArtBase(Evaluator):
     and a replay of saved reads score the same way. `base_kind` is a string so
     it stays a label; `base_exact` is left off rows with no usable base.
     """
+
     def evaluate(self, ctx: EvaluatorContext) -> dict:
         kind = base_kind_of(ctx.metadata)
         if kind not in ("positive", "negative"):
@@ -180,6 +181,7 @@ def percent(part: list, whole: list) -> float:
 # Per-read tests, shared by the whole-run rates and the per-photo table so the
 # two can never count differently.
 
+
 def was_missed(r) -> bool:
     """Judged on what came back, not on the legibility label: an all-"?" read
     found the code and is an attempt; null or blank is a miss whether the model
@@ -188,9 +190,11 @@ def was_missed(r) -> bool:
 
 
 def was_overconfident(r) -> bool:
-    return (r.output.art_legible == "clear"
-            and not r.assertions["exact"].value
-            and not r.output.ambiguous_characters)
+    return (
+        r.output.art_legible == "clear"
+        and not r.assertions["exact"].value
+        and not r.output.ambiguous_characters
+    )
 
 
 def was_fabricated_clear(r) -> bool:
@@ -213,6 +217,7 @@ def photo_of(r) -> str:
 @dataclass
 class ConfidenceRates(ReportEvaluator):
     """Whole-run rates that the per-case averages can't show."""
+
     def evaluate(self, ctx: ReportEvaluatorContext) -> list[ScalarResult]:
         scored = scored_cases(ctx)
         if not scored:
@@ -231,25 +236,43 @@ class ConfidenceRates(ReportEvaluator):
             flagged_right = [r for r in flagged if r.assertions["exact"].value]
 
             results += [
-                ScalarResult(title="missed",
-                                value=percent(missed, positives), unit="%"),
-                ScalarResult(title="overconfident",
-                                value=percent(overconfident, positives), unit="%"),
-                ScalarResult(title="flagged but correct",
-                                value=percent(flagged_right, positives), unit="%"),
+                ScalarResult(
+                    title="missed", value=percent(missed, positives), unit="%"
+                ),
+                ScalarResult(
+                    title="overconfident",
+                    value=percent(overconfident, positives),
+                    unit="%",
+                ),
+                ScalarResult(
+                    title="flagged but correct",
+                    value=percent(flagged_right, positives),
+                    unit="%",
+                ),
             ]
             if clear:
-                results.append(ScalarResult(title="clear but wrong",
-                                            value=percent(clear_but_wrong, clear), unit="%"))
+                results.append(
+                    ScalarResult(
+                        title="clear but wrong",
+                        value=percent(clear_but_wrong, clear),
+                        unit="%",
+                    )
+                )
 
         if negatives:
             fabricated = [r for r in negatives if not r.assertions["exact"].value]
             fabricated_clear = [r for r in negatives if was_fabricated_clear(r)]
             results += [
-                ScalarResult(title="fabricated on no-code photos",
-                                value=percent(fabricated, negatives), unit="%"),
-                ScalarResult(title="fabricated and declared clear",
-                                value=percent(fabricated_clear, negatives), unit="%"),
+                ScalarResult(
+                    title="fabricated on no-code photos",
+                    value=percent(fabricated, negatives),
+                    unit="%",
+                ),
+                ScalarResult(
+                    title="fabricated and declared clear",
+                    value=percent(fabricated_clear, negatives),
+                    unit="%",
+                ),
             ]
 
         return results
@@ -264,14 +287,17 @@ class PerPhotoCounts(ReportEvaluator):
     `reads` below --repeat shows exactly which photo lost one — including a
     photo that lost every read, which still gets a row with `reads` 0.
     """
+
     def evaluate(self, ctx: ReportEvaluatorContext) -> list[TableResult]:
         # Every photo the run touched, failed reads included, so none can drop
         # out of the table. Kind comes from the manifest value, as it does in
         # CorrectArtNumber, because a photo with no scored read has no label.
         # A base-only row has no legacy value, so no row here.
-        expected = {photo_of(r): r.expected_output
-                    for r in [*ctx.report.cases, *ctx.report.failures]
-                    if r.expected_output is not None}
+        expected = {
+            photo_of(r): r.expected_output
+            for r in [*ctx.report.cases, *ctx.report.failures]
+            if r.expected_output is not None
+        }
         if not expected:
             return []
         by_photo = defaultdict(list)
@@ -287,19 +313,32 @@ class PerPhotoCounts(ReportEvaluator):
             def count(test, reads=reads):
                 return sum(1 for r in reads if test(r))
 
-            rows.append([
-                photo, kind, len(reads),
-                count(lambda r: r.assertions["exact"].value),
-                count(was_missed) if positive else None,
-                count(was_overconfident) if positive else None,
-                None if positive else count(was_fabricated_clear),
-            ])
-        return [TableResult(
-            title="per photo",
-            columns=["photo", "kind", "reads", "exact", "missed",
-                     "overconfident", "fabricated clear"],
-            rows=rows,
-        )]
+            rows.append(
+                [
+                    photo,
+                    kind,
+                    len(reads),
+                    count(lambda r: r.assertions["exact"].value),
+                    count(was_missed) if positive else None,
+                    count(was_overconfident) if positive else None,
+                    None if positive else count(was_fabricated_clear),
+                ]
+            )
+        return [
+            TableResult(
+                title="per photo",
+                columns=[
+                    "photo",
+                    "kind",
+                    "reads",
+                    "exact",
+                    "missed",
+                    "overconfident",
+                    "fabricated clear",
+                ],
+                rows=rows,
+            )
+        ]
 
 
 class PhotoBase(NamedTuple):
@@ -307,10 +346,10 @@ class PhotoBase(NamedTuple):
     garment: str
     side: str
     kind: str
-    reads: int          # scored reads
-    right: int          # of those, base-exact
+    reads: int  # scored reads
+    right: int  # of those, base-exact
     correct: bool | None  # None when the photo has no usable base
-    runs: int           # every run, failed ones included: --repeat
+    runs: int  # every run, failed ones included: --repeat
 
 
 def needed(runs: int) -> int:
@@ -330,13 +369,29 @@ def bases_by_photo(report: EvaluationReport) -> list[PhotoBase]:
     for photo in sorted(runs):
         metadata = runs[photo][0].metadata or {}
         kind = base_kind_of(metadata)
-        scored = [r for r in report.cases
-                  if photo_of(r) == photo and "base_exact" in r.assertions]
+        scored = [
+            r
+            for r in report.cases
+            if photo_of(r) == photo and "base_exact" in r.assertions
+        ]
         right = sum(1 for r in scored if r.assertions["base_exact"].value)
-        correct = (right >= needed(len(runs[photo]))
-                   if kind in ("positive", "negative") else None)
-        photos.append(PhotoBase(photo, metadata.get("garment", ""), metadata.get("side", ""),
-                                kind, len(scored), right, correct, len(runs[photo])))
+        correct = (
+            right >= needed(len(runs[photo]))
+            if kind in ("positive", "negative")
+            else None
+        )
+        photos.append(
+            PhotoBase(
+                photo,
+                metadata.get("garment", ""),
+                metadata.get("side", ""),
+                kind,
+                len(scored),
+                right,
+                correct,
+                len(runs[photo]),
+            )
+        )
     return photos
 
 
@@ -349,6 +404,7 @@ class BaseExactCounts(ReportEvaluator):
     Garment-sides are counts only: dev has several photos of some sides,
     such as second shots, so no rule joins its photos into one verdict.
     """
+
     def evaluate(self, ctx: ReportEvaluatorContext) -> list[TableResult]:
         photos = bases_by_photo(ctx.report)
         if not photos:
@@ -374,22 +430,40 @@ class BaseExactCounts(ReportEvaluator):
                 title=f"base-exact (correct: at least {needed(repeat)} of {repeat} reads)",
                 columns=["", "n", "of", "%"],
                 rows=[
-                    rate("photos correct", sum(1 for p in positives if p.correct),
-                         len(positives)),
-                    rate("reads correct", sum(p.right for p in positives),
-                         sum(p.reads for p in positives)),
-                    rate("negatives correct", sum(1 for p in negatives if p.correct),
-                         len(negatives)),
+                    rate(
+                        "photos correct",
+                        sum(1 for p in positives if p.correct),
+                        len(positives),
+                    ),
+                    rate(
+                        "reads correct",
+                        sum(p.right for p in positives),
+                        sum(p.reads for p in positives),
+                    ),
+                    rate(
+                        "negatives correct",
+                        sum(1 for p in negatives if p.correct),
+                        len(negatives),
+                    ),
                     rate("left out: unknown", len(of("unknown")), len(photos)),
                     rate("left out: unlabelled", len(of("unlabelled")), len(photos)),
                 ],
             ),
             TableResult(
                 title="base per photo",
-                columns=["photo", "garment", "side", "kind", "reads", "correct reads",
-                         "correct"],
-                rows=[[*p[:6], None if p.correct is None else "✔" if p.correct else "✗"]
-                      for p in photos],
+                columns=[
+                    "photo",
+                    "garment",
+                    "side",
+                    "kind",
+                    "reads",
+                    "correct reads",
+                    "correct",
+                ],
+                rows=[
+                    [*p[:6], None if p.correct is None else "✔" if p.correct else "✗"]
+                    for p in photos
+                ],
             ),
             TableResult(
                 title="garment-sides",
@@ -419,11 +493,13 @@ def legacy_value(r: dict) -> str:
 def loader_skips(r: dict) -> bool:
     """A row load_manifest drops: no photo, or nothing to score."""
     return not cell(r, "photo") or (
-        not legacy_value(r) and normalise(cell(r, "expected_art_base")) in ("", UNKNOWN))
+        not legacy_value(r) and normalise(cell(r, "expected_art_base")) in ("", UNKNOWN)
+    )
 
 
-def load_manifest(manifest: Path | None = None, photos: Path | None = None,
-                  say=print) -> list[Case]:
+def load_manifest(
+    manifest: Path | None = None, photos: Path | None = None, say=print
+) -> list[Case]:
     """The cases in a manifest, photos named from `photos`. The dev set by
     default, looked up at call time so tests can patch them. `say` gets the
     warnings, which name photos: --holdout passes one that drops them, as its
@@ -434,27 +510,33 @@ def load_manifest(manifest: Path | None = None, photos: Path | None = None,
         if not photo:
             continue
         if loader_skips(r):
-            say(f"skipping {photo}: no expected_art_number or expected_art_base "
-                f"(use {NO_ART_NUMBER} if the photo has no ART number)")
+            say(
+                f"skipping {photo}: no expected_art_number or expected_art_base "
+                f"(use {NO_ART_NUMBER} if the photo has no ART number)"
+            )
             continue
         expected = legacy_value(r)
         if normalise(cell(r, "expected_art_number")) == UNKNOWN:
-            say(f"{photo}: {UNKNOWN} in expected_art_number is not scored "
-                "(leave it blank instead)")
+            say(
+                f"{photo}: {UNKNOWN} in expected_art_number is not scored "
+                "(leave it blank instead)"
+            )
         # The base is kept as written, UNKNOWN and blank included: the
         # base-exact scorer counts those, so the loader doesn't.
-        cases.append(Case(
-            name=photo,
-            inputs=(photos or PHOTOS) / photo,
-            expected_output=expected or None,
-            metadata={
-                "id": cell(r, "id"),
-                "note": cell(r, "note"),
-                "garment": cell(r, "garment"),
-                "side": cell(r, "side"),
-                "expected_art_base": art_base,
-            },
-        ))
+        cases.append(
+            Case(
+                name=photo,
+                inputs=(photos or PHOTOS) / photo,
+                expected_output=expected or None,
+                metadata={
+                    "id": cell(r, "id"),
+                    "note": cell(r, "note"),
+                    "garment": cell(r, "garment"),
+                    "side": cell(r, "side"),
+                    "expected_art_base": art_base,
+                },
+            )
+        )
     return cases
 
 
@@ -465,18 +547,21 @@ EXPECTED_COLUMNS = ("expected_art_number", "expected_art_line", "expected_art_ba
 class Check(NamedTuple):
     """One test-set check. `detail` is built from counts and fixed words
     only: it is printed, and the set's values never are."""
+
     name: str
     ok: bool
     detail: str = ""
 
 
-def holdout_checks(rows: list[dict], dev_rows: list[dict] | None,
-                   photos: Path) -> list[Check]:
+def holdout_checks(
+    rows: list[dict], dev_rows: list[dict] | None, photos: Path
+) -> list[Check]:
     """The held-out set's checks (ADR-0002, *Rules for the test set*), each
     failing with the number of rows that break it. `dev_rows` is the dev
     manifest, read as labels only; None if it is missing, which fails the
     three checks that need it rather than skipping them. `photos` is where
     the rows' photos must be; they are looked for, never read."""
+
     def failing(n: int) -> str:
         return f"{n} row{'' if n == 1 else 's'}" if n else ""
 
@@ -485,26 +570,36 @@ def holdout_checks(rows: list[dict], dev_rows: list[dict] | None,
 
     # 1. Every row scored: none the loader would skip, every base a value,
     # and no row with no ART number, which the test set never holds.
-    bad_rows = sum(1 for r in rows if loader_skips(r) or base(r) in NO_CODE
-                   or any(normalise(cell(r, c)) == NO_ART_NUMBER for c in EXPECTED_COLUMNS))
+    bad_rows = sum(
+        1
+        for r in rows
+        if loader_skips(r)
+        or base(r) in NO_CODE
+        or any(normalise(cell(r, c)) == NO_ART_NUMBER for c in EXPECTED_COLUMNS)
+    )
 
     ids = [cell(r, "id") for r in rows]
     bad_ids = sum(1 for i in ids if not i or ids.count(i) > 1)
 
     # 3. A row with no garment or side can't be told apart, so it fails too.
     sides = [(cell(r, "garment"), cell(r, "side")) for r in rows]
-    repeated_sides = sum(1 for g, sd in sides
-                         if not g or not sd or sides.count((g, sd)) > 1)
+    repeated_sides = sum(
+        1 for g, sd in sides if not g or not sd or sides.count((g, sd)) > 1
+    )
 
     checks = [
         Check("rows", not bad_rows, failing(bad_rows)),
         Check("ids", not bad_ids, failing(bad_ids)),
-        Check("one photo per garment-side", not repeated_sides, failing(repeated_sides)),
+        Check(
+            "one photo per garment-side", not repeated_sides, failing(repeated_sides)
+        ),
     ]
 
     if dev_rows is None:
-        checks += [Check("no garment overlap", False, "no dev manifest"),
-                   Check("no product overlap", False, "no dev manifest")]
+        checks += [
+            Check("no garment overlap", False, "no dev manifest"),
+            Check("no product overlap", False, "no dev manifest"),
+        ]
     else:
         dev_garments = {cell(r, "garment") for r in dev_rows} - {""}
         dev_bases = {base(r) for r in dev_rows} - set(NO_CODE)
@@ -527,8 +622,9 @@ def holdout_checks(rows: list[dict], dev_rows: list[dict] | None,
     # 8. A missing photo would fail its reads, and void the run. A photo two
     # rows share would stop it before any read: a case name must be unique.
     names = [cell(r, "photo") for r in rows]
-    bad_photos = sum(1 for p in names
-                     if not p or not (photos / p).is_file() or names.count(p) > 1)
+    bad_photos = sum(
+        1 for p in names if not p or not (photos / p).is_file() or names.count(p) > 1
+    )
     checks.append(Check("photo files", not bad_photos, failing(bad_photos)))
 
     if dev_rows is None:
@@ -544,8 +640,10 @@ def print_checks(checks: list[Check]) -> bool:
     """Name, pass or fail, and at most a count. True if every check passed."""
     print("test-set checks (ADR-0002):")
     for c in checks:
-        print(f"  {c.name}: {'pass' if c.ok else 'fail'}"
-              + (f" ({c.detail})" if c.detail else ""))
+        print(
+            f"  {c.name}: {'pass' if c.ok else 'fail'}"
+            + (f" ({c.detail})" if c.detail else "")
+        )
     return all(c.ok for c in checks)
 
 
@@ -560,11 +658,11 @@ def gate_needed(sides: int) -> int:
 # recognised voids, so no total is seen from a run nobody can account for.
 FAILURE_VOIDS = {
     "missing photo": True,
-    "api error": True,                      # the API answered with an error status
+    "api error": True,  # the API answered with an error status
     "connection error or timeout": True,
     "other": True,
     "refusal": False,
-    "unusable answer": False,               # the output schema, after its retries
+    "unusable answer": False,  # the output schema, after its retries
 }
 
 
@@ -575,9 +673,9 @@ def failure_kind(e: BaseException) -> str:
         return "missing photo"
     if isinstance(e, ModelHTTPError):
         return "api error"
-    if isinstance(e, ModelAPIError):        # the SDK's connection errors and timeouts
+    if isinstance(e, ModelAPIError):  # the SDK's connection errors and timeouts
         return "connection error or timeout"
-    if isinstance(e, ContentFilterError):   # before its parent class below
+    if isinstance(e, ContentFilterError):  # before its parent class below
         return "refusal"
     if isinstance(e, UnexpectedModelBehavior):
         return "unusable answer"
@@ -588,6 +686,7 @@ class ReadFailure(Exception):
     """A held-out read that raised, re-raised with its kind first, so each
     failure in the saved report records it: pydantic-evals saves a failure
     as `ReadFailure: <kind>: <cause>`."""
+
     def __init__(self, kind: str, cause: BaseException):
         super().__init__(f"{kind}: {type(cause).__name__}: {cause}")
 
@@ -608,13 +707,13 @@ def classified_read(photo_path: Path, model: str) -> ArtNumberReading:
 
 
 class GateTotals(NamedTuple):
-    sides: int          # positive garment-sides: one photo each, by the checks
-    correct: int        # of those, correct by the 2-of-3 rule
+    sides: int  # positive garment-sides: one photo each, by the checks
+    correct: int  # of those, correct by the 2-of-3 rule
     needed: int
-    reads: int          # every read, failed and unusable ones included
+    reads: int  # every read, failed and unusable ones included
     reads_correct: int
-    failed: int         # reads the API gave no answer for: any makes the run void
-    unusable: int       # unusable answers and refusals: wrong reads
+    failed: int  # reads the API gave no answer for: any makes the run void
+    unusable: int  # unusable answers and refusals: wrong reads
 
 
 def gate_totals(report: EvaluationReport) -> GateTotals:
@@ -658,13 +757,18 @@ def call_metadata(report: EvaluationReport) -> dict:
     """Header totals over the run's reads: the model names the API reported,
     and usage summed. A failed read records neither: its run raised before
     returning a result."""
-    names = {str(r.attributes["reported_model"])
-             for r in report.cases if "reported_model" in r.attributes}
+    names = {
+        str(r.attributes["reported_model"])
+        for r in report.cases
+        if "reported_model" in r.attributes
+    }
     return {
         "reported_model": ", ".join(sorted(names)) or None,
-        "usage": {f: sum(int(r.metrics.get(f, 0)) for r in report.cases)
-                  for f in USAGE_FIELDS},
+        "usage": {
+            f: sum(int(r.metrics.get(f, 0)) for r in report.cases) for f in USAGE_FIELDS
+        },
     }
+
 
 def git(*args: str) -> str:
     """Output of a git command run in the repo, or "" if it fails."""
@@ -677,13 +781,19 @@ def git(*args: str) -> str:
 def versions() -> str:
     """Python and PACKAGES as installed, so a run shows its environment
     matched the commit's uv.lock. A missing package is recorded, not fatal."""
+
     def installed(package: str) -> str:
         try:
             return version(package)
         except PackageNotFoundError:
             return "not installed"
-    return ", ".join([f"python {platform.python_version()}",
-                      *(f"{p} {installed(p)}" for p in PACKAGES)])
+
+    return ", ".join(
+        [
+            f"python {platform.python_version()}",
+            *(f"{p} {installed(p)}" for p in PACKAGES),
+        ]
+    )
 
 
 def run_metadata(args: argparse.Namespace, manifest: Path | None = None) -> dict:
@@ -697,7 +807,8 @@ def run_metadata(args: argparse.Namespace, manifest: Path | None = None) -> dict
         "user_message": fingerprint(ART_USER_MESSAGE.encode()),
         # The output schema the model sees: field descriptions and docstrings included.
         "schema": fingerprint(
-            json.dumps(ArtNumberReading.model_json_schema(), sort_keys=True).encode()),
+            json.dumps(ArtNumberReading.model_json_schema(), sort_keys=True).encode()
+        ),
         "versions": versions(),
         "model_settings": dict(SETTINGS_RECORD),
         "manifest": fingerprint((manifest or MANIFEST).read_bytes()),
@@ -706,13 +817,16 @@ def run_metadata(args: argparse.Namespace, manifest: Path | None = None) -> dict
         "note": args.note,
     }
 
+
 def id_problems(cases: list[Case]) -> list[str]:
     """Blank or repeated manifest ids among the cases run: the photo record
     is keyed by id."""
     ids = [(c.metadata or {}).get("id", "") for c in cases]
     problems = [f"{c.name} has no id" for c, i in zip(cases, ids, strict=True) if not i]
-    problems += [f"id {i} is on more than one row"
-                 for i in sorted({i for i in ids if i and ids.count(i) > 1})]
+    problems += [
+        f"id {i} is on more than one row"
+        for i in sorted({i for i in ids if i and ids.count(i) > 1})
+    ]
     return problems
 
 
@@ -727,9 +841,13 @@ def photo_metadata(cases: list[Case]) -> dict:
         path = Path(c.inputs)
         hashes[(c.metadata or {})["id"]] = (
             hashlib.sha256(upright(path.read_bytes(), media_type(path))[0]).hexdigest()
-            if path.is_file() else None)
-    return {"photos": fingerprint(json.dumps(hashes, sort_keys=True).encode()),
-            "photo_hashes": hashes}
+            if path.is_file()
+            else None
+        )
+    return {
+        "photos": fingerprint(json.dumps(hashes, sort_keys=True).encode()),
+        "photo_hashes": hashes,
+    }
 
 
 def replay_metadata(args: argparse.Namespace, source: EvaluationReport) -> dict:
@@ -762,7 +880,7 @@ def replay_task(source: EvaluationReport, cases: list[Case]):
     """
     saved = defaultdict(list)
     for f in source.failures:
-        saved.setdefault(photo_of(f), [])   # so a photo that lost every read is a case
+        saved.setdefault(photo_of(f), [])  # so a photo that lost every read is a case
     for r in sorted(source.cases, key=lambda r: r.name):
         saved[photo_of(r)].append(ArtNumberReading.model_validate(r.output))
 
@@ -789,22 +907,32 @@ def baseline_warnings(baseline: dict, run: dict) -> list[str]:
     without moving the schema. Not `prompt` or `model`: a comparison usually
     changes one on purpose."""
     warnings = []
-    for what, key in [("output schema", "schema"), ("user message", "user_message"),
-                      ("versions line", "versions")]:
+    for what, key in [
+        ("output schema", "schema"),
+        ("user message", "user_message"),
+        ("versions line", "versions"),
+    ]:
         if baseline.get(key) is None:
             warnings.append(f"warning: the {what} is not recorded in the baseline")
         elif baseline[key] != run[key]:
-            warnings.append(f"warning: the {what} differs from the baseline's "
-                            f"({baseline[key]} -> {run[key]})")
+            warnings.append(
+                f"warning: the {what} differs from the baseline's "
+                f"({baseline[key]} -> {run[key]})"
+            )
 
     # A dict: name each setting that changed, not the whole record.
     then, now = baseline.get("model_settings"), run["model_settings"]
     if then is None:
         warnings.append("warning: the model settings are not recorded in the baseline")
     elif then != now:
-        changed = ", ".join(f"{k}: {then.get(k)} -> {now.get(k)}"
-                            for k in sorted({*then, *now}) if then.get(k) != now.get(k))
-        warnings.append(f"warning: the model settings differ from the baseline's ({changed})")
+        changed = ", ".join(
+            f"{k}: {then.get(k)} -> {now.get(k)}"
+            for k in sorted({*then, *now})
+            if then.get(k) != now.get(k)
+        )
+        warnings.append(
+            f"warning: the model settings differ from the baseline's ({changed})"
+        )
 
     then, now = baseline.get("photo_hashes"), run["photo_hashes"]
     if then is None:
@@ -823,8 +951,11 @@ def baseline_warnings(baseline: dict, run: dict) -> list[str]:
 def printable(report: EvaluationReport) -> EvaluationReport:
     """The report without photo_hashes, which would fill the printed header.
     The saved report keeps them."""
-    metadata = {k: v for k, v in (report.experiment_metadata or {}).items()
-                if k != "photo_hashes"}
+    metadata = {
+        k: v
+        for k, v in (report.experiment_metadata or {}).items()
+        if k != "photo_hashes"
+    }
     return replace(report, experiment_metadata=metadata)
 
 
@@ -847,9 +978,11 @@ def load_baseline(path: Path) -> EvaluationReport | None:
     try:
         report = EvaluationReportAdapter.validate_json(path.read_bytes())
     except ValidationError:
-        print(f"{path} is not a saved eval report. Results from before the "
-              "pydantic-evals port use an older format and can't be baselines "
-              "or replayed.")
+        print(
+            f"{path} is not a saved eval report. Results from before the "
+            "pydantic-evals port use an older format and can't be baselines "
+            "or replayed."
+        )
         return None
     if (report.experiment_metadata or {}).get("set") == "holdout":
         # Either would print its results per photo (ADR-0002: opened, they
@@ -860,10 +993,12 @@ def load_baseline(path: Path) -> EvaluationReport | None:
 
 
 def dataset_of(cases: list[Case]) -> Dataset:
-    return Dataset(name="art-number-transcription",
-                   cases=cases, evaluators=[CorrectArtNumber(), CorrectArtBase()],
-                   report_evaluators=[ConfidenceRates(), PerPhotoCounts(),
-                                      BaseExactCounts()])
+    return Dataset(
+        name="art-number-transcription",
+        cases=cases,
+        evaluators=[CorrectArtNumber(), CorrectArtBase()],
+        report_evaluators=[ConfidenceRates(), PerPhotoCounts(), BaseExactCounts()],
+    )
 
 
 def holdout_refusals(args: argparse.Namespace) -> list[str]:
@@ -878,8 +1013,10 @@ def holdout_refusals(args: argparse.Namespace) -> list[str]:
         ledger = BASELINES.read_text(encoding="utf-8") if BASELINES.is_file() else ""
         recorded = last_ledger_md5(ledger, HOLDOUT_LEDGER_HEADER)
         if recorded != hashlib.md5(HOLDOUT_MANIFEST.read_bytes()).hexdigest():
-            refusals.append(f"the held-out manifest's md5 is not the last row of its "
-                            f"ledger in {BASELINES.name}: the set isn't the frozen one")
+            refusals.append(
+                f"the held-out manifest's md5 is not the last row of its "
+                f"ledger in {BASELINES.name}: the set isn't the frozen one"
+            )
     return refusals
 
 
@@ -900,9 +1037,11 @@ def run_holdout(args: argparse.Namespace) -> int:
         return 1
     # The dev manifest is read as labels only, for the overlap checks: no
     # dev row is a case, and no dev photo is loaded.
-    checks = holdout_checks(read_rows(HOLDOUT_MANIFEST),
-                            read_rows(MANIFEST) if MANIFEST.is_file() else None,
-                            HOLDOUT_PHOTOS)
+    checks = holdout_checks(
+        read_rows(HOLDOUT_MANIFEST),
+        read_rows(MANIFEST) if MANIFEST.is_file() else None,
+        HOLDOUT_PHOTOS,
+    )
     if args.check:
         return 0 if print_checks(checks) else 1
 
@@ -917,28 +1056,44 @@ def run_holdout(args: argparse.Namespace) -> int:
 
     cases = load_manifest(HOLDOUT_MANIFEST, HOLDOUT_PHOTOS, say=lambda _: None)
     from dotenv import load_dotenv
+
     load_dotenv()
-    metadata = {**run_metadata(args, HOLDOUT_MANIFEST), "set": "holdout",
-                **photo_metadata(cases)}
+    metadata = {
+        **run_metadata(args, HOLDOUT_MANIFEST),
+        "set": "holdout",
+        **photo_metadata(cases),
+    }
     name = f"{args.model}-holdout"
     # pydantic-evals' progress and anything a read prints could name a photo.
     with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
         report = dataset_of(cases).evaluate_sync(
             partial(classified_read, model=args.model),
-            max_concurrency=args.workers, repeat=args.repeat, name=name,
-            metadata=metadata, progress=False)
+            max_concurrency=args.workers,
+            repeat=args.repeat,
+            name=name,
+            metadata=metadata,
+            progress=False,
+        )
     g = gate_totals(report)
     # ADR-0002: a run in which the API gave no answer for a read is void,
     # not an attempt. Its totals stay unprinted, so a rerun can't depend on them.
     void = g.failed > 0
     kinds = sorted(kind_of(f) for f in report.failures)
-    report = replace(report, experiment_metadata={
-        **metadata, **call_metadata(report), "void": void,
-        "read_failures": {k: kinds.count(k) for k in dict.fromkeys(kinds)}})
+    report = replace(
+        report,
+        experiment_metadata={
+            **metadata,
+            **call_metadata(report),
+            "void": void,
+            "read_failures": {k: kinds.count(k) for k in dict.fromkeys(kinds)},
+        },
+    )
     path = save(report, name)
 
-    print(f"\nheld-out run: {args.model} at {metadata['commit']}, "
-          f"--repeat {args.repeat}, workers {args.workers}")
+    print(
+        f"\nheld-out run: {args.model} at {metadata['commit']}, "
+        f"--repeat {args.repeat}, workers {args.workers}"
+    )
     if void:
         print(f"{g.failed} failed read{'' if g.failed == 1 else 's'}: run void, rerun")
     else:
@@ -957,24 +1112,42 @@ def main() -> int:
     )
     # --model and --repeat default to None so --replay can tell they were passed.
     ap.add_argument("--model", help=f"default: {ART_MODEL}")
-    ap.add_argument("--workers", type=int,
-                    help="reads at once (default: 4); ignored by --replay, which is serial")
+    ap.add_argument(
+        "--workers",
+        type=int,
+        help="reads at once (default: 4); ignored by --replay, which is serial",
+    )
     ap.add_argument("--limit", type=int, help="only run the first N cases")
-    ap.add_argument("--repeat", type=int,
-                    help="read every photo N times (default: 1)")
-    ap.add_argument("--note", default="",
-                    help="what this run is testing, saved with the results")
-    ap.add_argument("--no-save", action="store_true",
-                    help="don't write the report to evals/results/")
-    ap.add_argument("--baseline", type=Path,
-                    help="a saved report in evals/results/ to compare this run against")
-    ap.add_argument("--replay", type=Path,
-                    help="rescore a saved report's reads with this code, no API call")
-    ap.add_argument("--holdout", action="store_true",
-                    help="the gate's run on evals/holdout/: --repeat 3, workers 1, "
-                         "totals only (evals/README.md, Held-out set)")
-    ap.add_argument("--check", action="store_true",
-                    help="with --holdout: the test-set checks alone, no API call")
+    ap.add_argument("--repeat", type=int, help="read every photo N times (default: 1)")
+    ap.add_argument(
+        "--note", default="", help="what this run is testing, saved with the results"
+    )
+    ap.add_argument(
+        "--no-save",
+        action="store_true",
+        help="don't write the report to evals/results/",
+    )
+    ap.add_argument(
+        "--baseline",
+        type=Path,
+        help="a saved report in evals/results/ to compare this run against",
+    )
+    ap.add_argument(
+        "--replay",
+        type=Path,
+        help="rescore a saved report's reads with this code, no API call",
+    )
+    ap.add_argument(
+        "--holdout",
+        action="store_true",
+        help="the gate's run on evals/holdout/: --repeat 3, workers 1, "
+        "totals only (evals/README.md, Held-out set)",
+    )
+    ap.add_argument(
+        "--check",
+        action="store_true",
+        help="with --holdout: the test-set checks alone, no API call",
+    )
     args = ap.parse_args()
 
     if args.check and not args.holdout:
@@ -982,28 +1155,50 @@ def main() -> int:
     if args.holdout:
         # Each would print per photo, cut the set, skip the save, or change
         # the run procedure's settings (ADR-0002). `test` keeps an offline run.
-        refused = [flag for flag, bad in [
-            ("--limit", args.limit is not None), ("--no-save", args.no_save),
-            ("--replay", args.replay), ("--baseline", args.baseline),
-            ("--repeat", args.repeat not in (None, HOLDOUT_REPEAT)),
-            ("--workers", args.workers not in (None, HOLDOUT_WORKERS)),
-            ("--model", args.model not in (None, "test")),
-        ] if bad]
+        refused = [
+            flag
+            for flag, bad in [
+                ("--limit", args.limit is not None),
+                ("--no-save", args.no_save),
+                ("--replay", args.replay),
+                ("--baseline", args.baseline),
+                ("--repeat", args.repeat not in (None, HOLDOUT_REPEAT)),
+                ("--workers", args.workers not in (None, HOLDOUT_WORKERS)),
+                ("--model", args.model not in (None, "test")),
+            ]
+            if bad
+        ]
         if args.check:
             # The checks make no read, so no run setting applies.
-            refused += [flag for flag, passed in [
-                ("--repeat", args.repeat is not None), ("--workers", args.workers is not None),
-                ("--model", args.model is not None), ("--note", bool(args.note)),
-            ] if passed and flag not in refused]
+            refused += [
+                flag
+                for flag, passed in [
+                    ("--repeat", args.repeat is not None),
+                    ("--workers", args.workers is not None),
+                    ("--model", args.model is not None),
+                    ("--note", bool(args.note)),
+                ]
+                if passed and flag not in refused
+            ]
         if refused:
-            ap.error(f"--holdout{' --check' if args.check else ''} can't be used with "
-                     f"{', '.join(refused)}")
+            ap.error(
+                f"--holdout{' --check' if args.check else ''} can't be used with "
+                f"{', '.join(refused)}"
+            )
         return holdout_main(args)
 
     if args.replay:
-        passed = [flag for flag, value in [
-            ("--model", args.model), ("--repeat", args.repeat), ("--limit", args.limit),
-            ("--baseline", args.baseline), ("--no-save", args.no_save)] if value]
+        passed = [
+            flag
+            for flag, value in [
+                ("--model", args.model),
+                ("--repeat", args.repeat),
+                ("--limit", args.limit),
+                ("--baseline", args.baseline),
+                ("--no-save", args.no_save),
+            ]
+            if value
+        ]
         if passed:
             # The reads fix the model and repeat, and every replay is saved.
             ap.error(f"--replay can't be used with {', '.join(passed)}")
@@ -1030,8 +1225,10 @@ def main() -> int:
         return [c for c in rows if normalise(c.expected_output) == NO_ART_NUMBER]
 
     if negatives(all_cases) and not negatives(cases):
-        print(f"warning: --limit {args.limit} excluded every negative case, "
-              "so this run cannot measure fabrication")
+        print(
+            f"warning: --limit {args.limit} excluded every negative case, "
+            "so this run cannot measure fabrication"
+        )
 
     # Loaded before any reads, so a bad path fails fast instead of after the API calls.
     baseline = None
@@ -1042,8 +1239,10 @@ def main() -> int:
         baseline_repeat = (baseline.experiment_metadata or {}).get("repeat", 1)
         if baseline_repeat != args.repeat:
             # Repeats rename cases ("photo [1/3]"), and the diff matches cases by name.
-            print(f"warning: baseline used --repeat {baseline_repeat}, this run uses "
-                  f"--repeat {args.repeat}, so cases won't line up in the diff")
+            print(
+                f"warning: baseline used --repeat {baseline_repeat}, this run uses "
+                f"--repeat {args.repeat}, so cases won't line up in the diff"
+            )
 
     if args.replay:
         source = load_baseline(args.replay)
@@ -1051,8 +1250,10 @@ def main() -> int:
             return 1
         metadata = replay_metadata(args, source)
         if metadata["dirty"]:
-            print("warning: uncommitted changes, so the recorded commit isn't "
-                  "the code that scored this replay")
+            print(
+                "warning: uncommitted changes, so the recorded commit isn't "
+                "the code that scored this replay"
+            )
         task, cases = replay_task(source, cases)
         # Serial, so each photo's saved reads are scored in saved order.
         workers, repeat, name = 1, metadata["repeat"], f"{metadata['model']}-replay"
@@ -1062,10 +1263,13 @@ def main() -> int:
             print("every row run needs its own id: the photo record is keyed by it")
             return 1
         from dotenv import load_dotenv
+
         load_dotenv()
         metadata = {**run_metadata(args), **photo_metadata(cases)}
         if baseline:
-            for warning in baseline_warnings(baseline.experiment_metadata or {}, metadata):
+            for warning in baseline_warnings(
+                baseline.experiment_metadata or {}, metadata
+            ):
                 print(warning)
         task = partial(get_art_number_reading, model=args.model)
         workers, repeat, name = args.workers, args.repeat, args.model
@@ -1079,9 +1283,14 @@ def main() -> int:
     )
     if not args.replay:
         # Known only once the reads are in; a replay keeps the source's.
-        report = replace(report, experiment_metadata={**metadata, **call_metadata(report)})
-    printable(report).print(include_output=True, include_expected_output=True,
-                            baseline=printable(baseline) if baseline else None)
+        report = replace(
+            report, experiment_metadata={**metadata, **call_metadata(report)}
+        )
+    printable(report).print(
+        include_output=True,
+        include_expected_output=True,
+        baseline=printable(baseline) if baseline else None,
+    )
     if not args.no_save:
         print(f"\nwrote {save(report, name).relative_to(EVALS.parent)}")
     return 0

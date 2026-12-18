@@ -32,7 +32,9 @@ def session(monkeypatch):
     sheet._session.cache_clear()
     credentials = mock.sentinel.credentials
     with (
-        mock.patch.object(sheet.google.auth, "default", return_value=(credentials, None)) as default,
+        mock.patch.object(
+            sheet.google.auth, "default", return_value=(credentials, None)
+        ) as default,
         mock.patch.object(sheet, "AuthorizedSession") as cls,
     ):
         cls.return_value.post.return_value = _response(200)
@@ -45,7 +47,9 @@ def test_append_sends_one_appendcells_on_the_tab(session):
 
     session.post.assert_called_once()
     (url,), kwargs = session.post.call_args
-    assert url == f"https://sheets.googleapis.com/v4/spreadsheets/{SHEET_ID}:batchUpdate"
+    assert (
+        url == f"https://sheets.googleapis.com/v4/spreadsheets/{SHEET_ID}:batchUpdate"
+    )
     assert kwargs == {
         "json": {
             "requests": [
@@ -57,9 +61,21 @@ def test_append_sends_one_appendcells_on_the_tab(session):
                                 "values": [
                                     {},
                                     {"userEnteredValue": {"stringValue": LEADING_ZERO}},
-                                    {"userEnteredValue": {"formulaValue": sheet.FORMULA_C}},
-                                    {"userEnteredValue": {"formulaValue": sheet.FORMULA_D}},
-                                    {"userEnteredValue": {"formulaValue": sheet.FORMULA_E}},
+                                    {
+                                        "userEnteredValue": {
+                                            "formulaValue": sheet.FORMULA_C
+                                        }
+                                    },
+                                    {
+                                        "userEnteredValue": {
+                                            "formulaValue": sheet.FORMULA_D
+                                        }
+                                    },
+                                    {
+                                        "userEnteredValue": {
+                                            "formulaValue": sheet.FORMULA_E
+                                        }
+                                    },
                                 ]
                             }
                         ],
@@ -75,7 +91,9 @@ def test_append_sends_one_appendcells_on_the_tab(session):
 def test_the_value_goes_as_a_string_with_its_leading_zero(session):
     sheet.add_to_sheet(LEADING_ZERO)
 
-    cells = session.post.call_args.kwargs["json"]["requests"][0]["appendCells"]["rows"][0]["values"]
+    cells = session.post.call_args.kwargs["json"]["requests"][0]["appendCells"]["rows"][
+        0
+    ]["values"]
     assert cells[0] == {}, "column A is left for staff"
     value = cells[1]["userEnteredValue"]
     assert list(value) == ["stringValue"]
@@ -87,7 +105,9 @@ FORMULAS = [sheet.FORMULA_C, sheet.FORMULA_D, sheet.FORMULA_E]
 
 
 def _cells(session) -> list[dict]:
-    return session.post.call_args.kwargs["json"]["requests"][0]["appendCells"]["rows"][0]["values"]
+    return session.post.call_args.kwargs["json"]["requests"][0]["appendCells"]["rows"][
+        0
+    ]["values"]
 
 
 def test_columns_c_to_e_get_the_formulas_as_formulas(session):
@@ -137,7 +157,9 @@ def test_the_session_has_the_sheets_scope_and_never_refreshes_and_resends(sessio
     session.default.assert_called_once_with(
         scopes=["https://www.googleapis.com/auth/spreadsheets"]
     )
-    session.cls.assert_called_once_with(mock.sentinel.credentials, max_refresh_attempts=0)
+    session.cls.assert_called_once_with(
+        mock.sentinel.credentials, max_refresh_attempts=0
+    )
 
 
 def test_the_session_is_built_once(session):

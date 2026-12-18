@@ -21,7 +21,10 @@ APP_LOGGER = "app"
 
 class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
-        line: dict[str, Any] = {"severity": record.levelname, "message": record.getMessage()}
+        line: dict[str, Any] = {
+            "severity": record.levelname,
+            "message": record.getMessage(),
+        }
         line.update(getattr(record, "json_fields", {}))
         return json.dumps(line, separators=(",", ":"))
 
@@ -38,4 +41,3 @@ def configure_logging() -> None:
     logger.setLevel(logging.INFO)
     if _HANDLER not in logger.handlers:
         logger.addHandler(_HANDLER)
-

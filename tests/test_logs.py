@@ -12,8 +12,9 @@ RAW = "raw-error-text-that-must-not-leave"
 
 
 def _record(level: int = logging.ERROR, exc_info=None) -> logging.LogRecord:
-    return logging.LogRecord("app.test", level, __file__, 1, "%s failed", ("POST /items",),
-                             exc_info)
+    return logging.LogRecord(
+        "app.test", level, __file__, 1, "%s failed", ("POST /items",), exc_info
+    )
 
 
 def test_a_line_is_one_json_object_with_severity_and_message():
@@ -21,8 +22,12 @@ def test_a_line_is_one_json_object_with_severity_and_message():
     record.json_fields = {"status": "ok", "requests": 1}
     line = JsonFormatter().format(record)
     assert "\n" not in line
-    assert json.loads(line) == {"severity": "INFO", "message": "POST /items failed",
-                                "status": "ok", "requests": 1}
+    assert json.loads(line) == {
+        "severity": "INFO",
+        "message": "POST /items failed",
+        "status": "ok",
+        "requests": 1,
+    }
 
 
 def test_a_traceback_never_reaches_the_line():

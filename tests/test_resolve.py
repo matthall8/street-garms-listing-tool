@@ -68,7 +68,7 @@ class TestResolveExact:
         r = resolve(a_code)
         assert r.status == "exact"
         assert r.row is catalogue[a_code]
-        assert r.matched_art == a_code
+        assert r.resolved_key == a_code
 
     def test_exact_is_confident(self, a_code):
         assert resolve(a_code).confident
@@ -83,7 +83,7 @@ class TestResolveExact:
 class TestResolveMiss:
     def test_unknown_code_is_a_miss(self):
         r = resolve("ZZZZZZZZZ")
-        assert r.status == "miss"
+        assert r.status == "no_key"
         assert r.row is None
         assert r.product_name is None
 
@@ -92,13 +92,13 @@ class TestResolveMiss:
 
     def test_partial_read_with_wildcards_misses(self):
         """'?' is not a confusable character, so no variant can ever match."""
-        assert resolve("05CMSH02?A").status == "miss"
+        assert resolve("05CMSH02?A").status == "no_key"
 
 
 def corrupt(code: str) -> list[str]:
     """Every single confusion-pair misreading of a code."""
     return [
-        code[:i] + CONFUSIONS[ch] + code[i + 1:]
+        code[:i] + CONFUSIONS[ch] + code[i + 1 :]
         for i, ch in enumerate(code)
         if ch in CONFUSIONS
     ]
@@ -107,14 +107,13 @@ def corrupt(code: str) -> list[str]:
 class TestResolveCorrected:
     def test_recovers_a_corrupted_code(self, catalogue):
         code = next(
-            k for k in catalogue
-            if any(art_lookup(c) is None for c in corrupt(k))
+            k for k in catalogue if any(art_lookup(c) is None for c in corrupt(k))
         )
         misread = next(c for c in corrupt(code) if art_lookup(c) is None)
 
         r = resolve(misread)
         assert r.status == "corrected"
-        assert r.matched_art == code
+        assert r.resolved_key == code
         assert r.row is catalogue[code]
 
     def test_corrected_is_not_confident(self, catalogue):
@@ -186,11 +185,11 @@ class TestCorrectionSafety:
                     # correction failure — resolve() was never asked to guess.
                     exact += 1
                 elif r.status == "corrected":
-                    if r.matched_art == code:
+                    if r.resolved_key == code:
                         recovered += 1
                     else:
                         wrong += 1
-                        wrong_examples.append((code, misread, r.matched_art))
+                        wrong_examples.append((code, misread, r.resolved_key))
                 elif r.status == "ambiguous":
                     ambiguous += 1
                 else:
@@ -209,8 +208,12 @@ class TestCorrectionSafety:
             print(f"    {misread} -> {got}, should have been {original}")
 
         return {
-            "total": total, "recovered": recovered, "wrong": wrong,
-            "ambiguous": ambiguous, "missed": missed, "exact": exact,
+            "total": total,
+            "recovered": recovered,
+            "wrong": wrong,
+            "ambiguous": ambiguous,
+            "missed": missed,
+            "exact": exact,
         }
 
     def test_never_corrects_to_the_wrong_garment(self, sweep):
@@ -225,6 +228,9 @@ class TestCorrectionSafety:
 
     def test_nothing_silently_disappears(self, sweep):
         assert sweep["total"] == (
-            sweep["recovered"] + sweep["wrong"]
-            + sweep["ambiguous"] + sweep["missed"] + sweep["exact"]
+            sweep["recovered"]
+            + sweep["wrong"]
+            + sweep["ambiguous"]
+            + sweep["missed"]
+            + sweep["exact"]
         )

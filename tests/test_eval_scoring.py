@@ -51,10 +51,13 @@ def ctx(expected, raw, legible: ArtLegibility = "clear") -> EvaluatorContext:
     the end-to-end wiring is covered by `rates()` below instead.
     """
     # Deliberate test fake, not a real EvaluatorContext: keep the cast.
-    return cast(EvaluatorContext, SimpleNamespace(
-        expected_output=expected,
-        output=ArtNumberReading(art_number_raw=raw, art_legible=legible),
-    ))
+    return cast(
+        EvaluatorContext,
+        SimpleNamespace(
+            expected_output=expected,
+            output=ArtNumberReading(art_number_raw=raw, art_legible=legible),
+        ),
+    )
 
 
 def score(expected, raw, legible: ArtLegibility = "clear") -> dict:
@@ -128,9 +131,13 @@ def per_photo(photos: dict, expected: dict | None = None) -> tuple[dict, dict]:
         return reading(spec)
 
     cases = [
-        Case(name=name, inputs=name,
-             expected_output=expected.get(
-                 name, next((s[0] for s in specs if s is not None), "ABC")))
+        Case(
+            name=name,
+            inputs=name,
+            expected_output=expected.get(
+                name, next((s[0] for s in specs if s is not None), "ABC")
+            ),
+        )
         for name, specs in photos.items()
     ]
     report = Dataset(
@@ -216,7 +223,10 @@ class TestPositiveBranch:
         assert result["cer"] == 1.0
 
     def test_legibility_is_carried_through(self):
-        assert score("6915G0424", "6915G0424", legible="partial")["legibility"] == "partial"
+        assert (
+            score("6915G0424", "6915G0424", legible="partial")["legibility"]
+            == "partial"
+        )
 
 
 class TestNegativeBranch:
@@ -277,10 +287,10 @@ class TestNegativeBranch:
         assert isinstance(score(NO_ART_NUMBER, None, "not_visible")["kind"], str)
 
 
-CORRECT = ("ABC", "ABC", "clear", 0)                  # positive, read right
-WRONG_AND_SURE = ("ABC", "XYZ", "clear", 0)           # positive, wrong, unflagged
-WRONG_BUT_FLAGGED = ("ABC", "XYZ", "clear", 1)        # positive, wrong, flagged
-NOT_READ = ("ABC", None, "not_visible", 0)            # positive, nothing came back
+CORRECT = ("ABC", "ABC", "clear", 0)  # positive, read right
+WRONG_AND_SURE = ("ABC", "XYZ", "clear", 0)  # positive, wrong, unflagged
+WRONG_BUT_FLAGGED = ("ABC", "XYZ", "clear", 1)  # positive, wrong, flagged
+NOT_READ = ("ABC", None, "not_visible", 0)  # positive, nothing came back
 CLEAN_NEGATIVE = (NO_ART_NUMBER, None, "not_visible", 0)
 FABRICATION = (NO_ART_NUMBER, "581540923", "clear", 0)
 
@@ -435,8 +445,9 @@ class TestPerPhotoCounts:
     def test_a_negative_that_lost_every_read_keeps_its_kind(self):
         """Kind comes from the manifest value, since there's no scored read to
         carry a label — and losing the only negative must not go unseen."""
-        rows, _ = per_photo({"n": [None] * 2, "a": [CORRECT] * 2},
-                            expected={"n": NO_ART_NUMBER})
+        rows, _ = per_photo(
+            {"n": [None] * 2, "a": [CORRECT] * 2}, expected={"n": NO_ART_NUMBER}
+        )
         assert rows["n"]["kind"] == "negative"
         assert rows["n"]["reads"] == 0
         assert rows["n"]["fabricated clear"] == 0
@@ -457,37 +468,51 @@ class TestPerPhotoCounts:
         """Summed over photos, the table must reproduce the pooled rates. If
         the two ever disagree, the decision rule and the headline number are
         being judged on different definitions."""
-        rows, scalars = per_photo({
-            "a": [CORRECT, NOT_READ, WRONG_AND_SURE],
-            "b": [NOT_READ, None, WRONG_BUT_FLAGGED],   # a failed read, where
-            "n": [CLEAN_NEGATIVE, FABRICATION, None],   # the two could drift
-        })
-        positive_reads = sum(r["reads"] for r in rows.values() if r["kind"] == "positive")
+        rows, scalars = per_photo(
+            {
+                "a": [CORRECT, NOT_READ, WRONG_AND_SURE],
+                "b": [NOT_READ, None, WRONG_BUT_FLAGGED],  # a failed read, where
+                "n": [CLEAN_NEGATIVE, FABRICATION, None],  # the two could drift
+            }
+        )
+        positive_reads = sum(
+            r["reads"] for r in rows.values() if r["kind"] == "positive"
+        )
         negative_reads = rows["n"]["reads"]
 
         def pooled(column, reads):
             return 100 * sum(r[column] or 0 for r in rows.values()) / reads
 
         assert pooled("missed", positive_reads) == pytest.approx(scalars["missed"])
-        assert pooled("overconfident", positive_reads) == pytest.approx(scalars["overconfident"])
+        assert pooled("overconfident", positive_reads) == pytest.approx(
+            scalars["overconfident"]
+        )
         assert pooled("fabricated clear", negative_reads) == pytest.approx(
-            scalars["fabricated and declared clear"])
+            scalars["fabricated and declared clear"]
+        )
 
 
 def base_score(expected_base, raw, legible: ArtLegibility = "clear") -> dict:
     """CorrectArtBase over one read. Its art_base comes from the split, not
     the catalogue, so these tests need no catalogue patch or fixture."""
-    return CorrectArtBase().evaluate(cast(EvaluatorContext, SimpleNamespace(
-        metadata={"expected_art_base": expected_base},
-        output=ArtNumberReading(art_number_raw=raw, art_legible=legible),
-    )))
+    return CorrectArtBase().evaluate(
+        cast(
+            EvaluatorContext,
+            SimpleNamespace(
+                metadata={"expected_art_base": expected_base},
+                output=ArtNumberReading(art_number_raw=raw, art_legible=legible),
+            ),
+        )
+    )
 
 
 class TestCorrectArtBase:
     def test_the_base_read_from_a_full_line_is_correct(self):
         line = f"ART. {s.SPLIT_SI_9}/{s.SPLIT_COLOUR[:3]}"
         assert base_score(s.SPLIT_SI_9, line) == {
-            "base_kind": "positive", "base_exact": True}
+            "base_kind": "positive",
+            "base_exact": True,
+        }
 
     def test_a_different_base_is_wrong(self):
         assert base_score(s.SPLIT_SI_9, s.SPLIT_SI_8)["base_exact"] is False
@@ -501,18 +526,31 @@ class TestCorrectArtBase:
         assert base_score(s.SPLIT_SI_9, None, "not_visible")["base_exact"] is False
 
     def test_the_expected_base_is_compared_ignoring_spacing_and_case(self):
-        assert base_score(f" {s.SPLIT_CP_MODERN.lower()} ", s.SPLIT_CP_MODERN)[
-            "base_exact"] is True
+        assert (
+            base_score(f" {s.SPLIT_CP_MODERN.lower()} ", s.SPLIT_CP_MODERN)[
+                "base_exact"
+            ]
+            is True
+        )
 
     def test_a_negative_is_correct_with_no_base(self):
         assert base_score(NO_ART_NUMBER, None, "not_visible") == {
-            "base_kind": "negative", "base_exact": True}
+            "base_kind": "negative",
+            "base_exact": True,
+        }
 
     def test_a_negative_with_a_base_is_wrong(self):
         assert base_score(NO_ART_NUMBER, s.SPLIT_SI_9)["base_exact"] is False
 
-    @pytest.mark.parametrize("expected,kind", [("", "unlabelled"), (None, "unlabelled"),
-                                               ("UNKNOWN", "unknown"), ("unknown", "unknown")])
+    @pytest.mark.parametrize(
+        "expected,kind",
+        [
+            ("", "unlabelled"),
+            (None, "unlabelled"),
+            ("UNKNOWN", "unknown"),
+            ("unknown", "unknown"),
+        ],
+    )
     def test_a_row_with_no_usable_base_is_left_out(self, expected, kind):
         """No base_exact, so it can't pass or fail; base_kind says why."""
         assert base_score(expected, s.SPLIT_SI_9) == {"base_kind": kind}
@@ -522,7 +560,7 @@ class TestCorrectArtBase:
         assert isinstance(base_score(s.SPLIT_SI_9, s.SPLIT_SI_9)["base_kind"], str)
 
 
-RIGHT, WRONG = s.SPLIT_SI_9, s.SPLIT_SI_8   # reads of a photo whose base is RIGHT
+RIGHT, WRONG = s.SPLIT_SI_9, s.SPLIT_SI_8  # reads of a photo whose base is RIGHT
 
 
 def base_counts(photos: dict) -> dict:
@@ -542,9 +580,14 @@ def base_counts(photos: dict) -> dict:
             raise RuntimeError("read failed")
         return ArtNumberReading(art_number_raw=raw, art_legible="clear")
 
-    cases = [Case(name=name, inputs=name, metadata={
-                 "expected_art_base": base, "garment": garment, "side": side})
-             for name, (base, garment, side, _) in photos.items()]
+    cases = [
+        Case(
+            name=name,
+            inputs=name,
+            metadata={"expected_art_base": base, "garment": garment, "side": side},
+        )
+        for name, (base, garment, side, _) in photos.items()
+    ]
     report = Dataset(
         name="base-exact",
         cases=cases,
@@ -571,10 +614,14 @@ def photo_rows(tables: dict) -> dict:
 
 class TestBaseExactCounts:
     def test_two_of_three_is_correct_and_one_is_not(self):
-        rows = photo_rows(base_counts({
-            "a": (RIGHT, "g1", "back", [RIGHT, RIGHT, WRONG]),
-            "b": (RIGHT, "g2", "back", [RIGHT, WRONG, WRONG]),
-        }))
+        rows = photo_rows(
+            base_counts(
+                {
+                    "a": (RIGHT, "g1", "back", [RIGHT, RIGHT, WRONG]),
+                    "b": (RIGHT, "g2", "back", [RIGHT, WRONG, WRONG]),
+                }
+            )
+        )
         assert (rows["a"]["correct reads"], rows["a"]["correct"]) == (2, "✔")
         assert (rows["b"]["correct reads"], rows["b"]["correct"]) == (1, "✗")
 
@@ -589,38 +636,52 @@ class TestBaseExactCounts:
 
     def test_a_lost_read_counts_against_repeat(self):
         """Two of three still needed: a failed read can't lower the bar."""
-        rows = photo_rows(base_counts({
-            "a": (RIGHT, "g1", "back", [RIGHT, RIGHT, None]),
-            "b": (RIGHT, "g2", "back", [RIGHT, WRONG, None]),
-            "c": (RIGHT, "g3", "back", [None] * 3),
-        }))
+        rows = photo_rows(
+            base_counts(
+                {
+                    "a": (RIGHT, "g1", "back", [RIGHT, RIGHT, None]),
+                    "b": (RIGHT, "g2", "back", [RIGHT, WRONG, None]),
+                    "c": (RIGHT, "g3", "back", [None] * 3),
+                }
+            )
+        )
         assert (rows["a"]["reads"], rows["a"]["correct"]) == (2, "✔")
         assert (rows["b"]["reads"], rows["b"]["correct"]) == (2, "✗")
         assert (rows["c"]["reads"], rows["c"]["correct"]) == (0, "✗")
 
     def test_rates_are_counts_over_positives(self):
-        _, rates = rates_of(base_counts({
-            "a": (RIGHT, "g1", "back", [RIGHT, RIGHT, WRONG]),
-            "b": (RIGHT, "g2", "back", [RIGHT, WRONG, None]),
-            "n": (NO_ART_NUMBER, "g3", "front", ["", "", ""]),
-        }))
+        _, rates = rates_of(
+            base_counts(
+                {
+                    "a": (RIGHT, "g1", "back", [RIGHT, RIGHT, WRONG]),
+                    "b": (RIGHT, "g2", "back", [RIGHT, WRONG, None]),
+                    "n": (NO_ART_NUMBER, "g3", "front", ["", "", ""]),
+                }
+            )
+        )
         assert rates["photos correct"] == (1, 2, 50.0)
-        assert rates["reads correct"] == (3, 5, 60.0)   # scored reads only
+        assert rates["reads correct"] == (3, 5, 60.0)  # scored reads only
         assert rates["negatives correct"] == (1, 1, 100.0)
 
     def test_a_negative_follows_the_same_rule(self):
-        rows = photo_rows(base_counts({
-            "m": (NO_ART_NUMBER, "g1", "front", ["", "", RIGHT]),
-            "n": (NO_ART_NUMBER, "g2", "front", ["", RIGHT, RIGHT]),
-        }))
+        rows = photo_rows(
+            base_counts(
+                {
+                    "m": (NO_ART_NUMBER, "g1", "front", ["", "", RIGHT]),
+                    "n": (NO_ART_NUMBER, "g2", "front", ["", RIGHT, RIGHT]),
+                }
+            )
+        )
         assert (rows["m"]["correct"], rows["n"]["correct"]) == ("✔", "✗")
 
     def test_rows_with_no_usable_base_are_counted_and_left_out(self):
-        tables = base_counts({
-            "a": (RIGHT, "g1", "back", [RIGHT] * 3),
-            "u": ("UNKNOWN", "g2", "back", [RIGHT] * 3),
-            "v": ("", "g3", "back", [RIGHT] * 3),
-        })
+        tables = base_counts(
+            {
+                "a": (RIGHT, "g1", "back", [RIGHT] * 3),
+                "u": ("UNKNOWN", "g2", "back", [RIGHT] * 3),
+                "v": ("", "g3", "back", [RIGHT] * 3),
+            }
+        )
         _, rates = rates_of(tables)
         assert rates["photos correct"] == (1, 1, 100.0)
         assert rates["left out: unknown"][:2] == (1, 3)
@@ -630,24 +691,38 @@ class TestBaseExactCounts:
 
     def test_garment_sides_are_counts_only(self):
         """No verdict per side: dev has second shots of one side."""
-        tables = base_counts({
-            "a": (RIGHT, "g1", "back", [RIGHT] * 3),
-            "a_second": (RIGHT, "g1", "back", [WRONG] * 3),
-            "b": (NO_ART_NUMBER, "g1", "front", [""] * 3),
-            "c": ("UNKNOWN", "g2", "back", [RIGHT] * 3),
-        })
+        tables = base_counts(
+            {
+                "a": (RIGHT, "g1", "back", [RIGHT] * 3),
+                "a_second": (RIGHT, "g1", "back", [WRONG] * 3),
+                "b": (NO_ART_NUMBER, "g1", "front", [""] * 3),
+                "c": ("UNKNOWN", "g2", "back", [RIGHT] * 3),
+            }
+        )
         sides = {(r["garment"], r["side"]): r for r in tables["garment-sides"]}
-        assert sides[("g1", "back")] == {"garment": "g1", "side": "back",
-                                         "photos": 2, "correct": 1, "left out": 0}
-        assert (sides[("g1", "front")]["photos"], sides[("g1", "front")]["correct"]) == (1, 1)
+        assert sides[("g1", "back")] == {
+            "garment": "g1",
+            "side": "back",
+            "photos": 2,
+            "correct": 1,
+            "left out": 0,
+        }
+        assert (
+            sides[("g1", "front")]["photos"],
+            sides[("g1", "front")]["correct"],
+        ) == (1, 1)
         assert sides[("g2", "back")]["left out"] == 1
 
 
 def schema_variant(**fields) -> type[ArtNumberReading]:
     """ArtNumberReading with its name and docstring, `fields` overridden: the
     schema the model would see after a description edit."""
-    return create_model("ArtNumberReading", __base__=ArtNumberReading,
-                        __doc__=ArtNumberReading.__doc__, **fields)
+    return create_model(
+        "ArtNumberReading",
+        __base__=ArtNumberReading,
+        __doc__=ArtNumberReading.__doc__,
+        **fields,
+    )
 
 
 class TestRunMetadata:
@@ -671,19 +746,29 @@ class TestRunMetadata:
         monkeypatch.setattr(eval_transcription, "ArtNumberReading", schema_variant())
         assert header()["schema"] == before["schema"]
 
-        monkeypatch.setattr(eval_transcription, "ArtNumberReading", schema_variant(
-            art_number_raw=(str | None, Field(default=None, description="Changed."))))
+        monkeypatch.setattr(
+            eval_transcription,
+            "ArtNumberReading",
+            schema_variant(
+                art_number_raw=(str | None, Field(default=None, description="Changed."))
+            ),
+        )
         after = header()
         assert after["schema"] != before["schema"]
         assert (after["prompt"], after["user_message"]) == (
-            before["prompt"], before["user_message"])
+            before["prompt"],
+            before["user_message"],
+        )
 
     def test_a_changed_user_message_changes_its_fingerprint(self, header, monkeypatch):
         before = header()
         monkeypatch.setattr(eval_transcription, "ART_USER_MESSAGE", "Changed.")
         after = header()
         assert after["user_message"] != before["user_message"]
-        assert (after["prompt"], after["schema"]) == (before["prompt"], before["schema"])
+        assert (after["prompt"], after["schema"]) == (
+            before["prompt"],
+            before["schema"],
+        )
 
     def test_versions_name_python_and_each_package(self, header):
         assert header()["versions"].startswith("python ")
@@ -708,8 +793,9 @@ def paths(tmp_path, monkeypatch):
     monkeypatch.setattr(eval_transcription, "MANIFEST", tmp_path / "manifest.csv")
     monkeypatch.setattr(eval_transcription, "PHOTOS", tmp_path / "photos")
     monkeypatch.setattr(eval_transcription, "RESULTS", tmp_path / "results")
-    monkeypatch.setattr(eval_transcription, "git",
-                        lambda *a: "" if a[0] == "status" else "abc1234")
+    monkeypatch.setattr(
+        eval_transcription, "git", lambda *a: "" if a[0] == "status" else "abc1234"
+    )
     return tmp_path
 
 
@@ -719,13 +805,16 @@ def tagged_jpeg() -> bytes:
     exif = Image.Exif()
     exif[ExifTags.Base.Orientation] = 6
     out = BytesIO()
-    Image.new("RGB", (40, 20), (255, 255, 255)).save(out, format="JPEG", exif=exif.tobytes())
+    Image.new("RGB", (40, 20), (255, 255, 255)).save(
+        out, format="JPEG", exif=exif.tobytes()
+    )
     return out.getvalue()
 
 
 def no_api(monkeypatch, why="a replay must not call the model"):
     def fail(*_, **__):
         raise AssertionError(why)
+
     monkeypatch.setattr(eval_transcription, "get_art_number_reading", fail)
 
 
@@ -753,8 +842,10 @@ class TestPhotoRecord:
         """Full hashes, so one photo can be checked with `shasum -a 256`."""
         assert self.run(paths, monkeypatch, self.ROWS, {"a": b"one", "b": b"two"}) == 0
         meta = self.saved(paths).experiment_metadata or {}
-        assert meta["photo_hashes"] == {"p1": hashlib.sha256(b"one").hexdigest(),
-                                        "p2": hashlib.sha256(b"two").hexdigest()}
+        assert meta["photo_hashes"] == {
+            "p1": hashlib.sha256(b"one").hexdigest(),
+            "p2": hashlib.sha256(b"two").hexdigest(),
+        }
         assert len(meta["photos"]) == 12
 
     def test_a_changed_photo_byte_changes_the_record(self, paths, monkeypatch):
@@ -778,8 +869,12 @@ class TestPhotoRecord:
         assert hashes["p1"] != hashlib.sha256(tagged).hexdigest()
         assert hashes["p2"] == hashlib.sha256(b"two").hexdigest()
 
-    @pytest.mark.parametrize("data", [tagged_jpeg(), b"one"], ids=["tagged", "untagged"])
-    def test_the_hash_is_of_the_bytes_the_agent_receives(self, tmp_path, monkeypatch, data):
+    @pytest.mark.parametrize(
+        "data", [tagged_jpeg(), b"one"], ids=["tagged", "untagged"]
+    )
+    def test_the_hash_is_of_the_bytes_the_agent_receives(
+        self, tmp_path, monkeypatch, data
+    ):
         """Checked against what the agent gets, not a second upright() call:
         a step added after upright() in read_art must show here too."""
         path = tmp_path / s.PHOTO
@@ -790,16 +885,24 @@ class TestPhotoRecord:
             received.append(messages[1].data)
             return SimpleNamespace(
                 output=ArtNumberReading(art_number_raw=None, art_legible="not_visible"),
-                response=SimpleNamespace(model_name="test"), usage=RunUsage(requests=1))
+                response=SimpleNamespace(model_name="test"),
+                usage=RunUsage(requests=1),
+            )
 
-        monkeypatch.setattr(transcribe, "get_art_agent",
-                            lambda model="": SimpleNamespace(run_sync=run_sync))
+        monkeypatch.setattr(
+            transcribe,
+            "get_art_agent",
+            lambda model="": SimpleNamespace(run_sync=run_sync),
+        )
         eval_transcription.get_art_number_reading(path, model="test")
         record = eval_transcription.photo_metadata(
-            [Case(name=s.PHOTO, inputs=str(path), metadata={"id": "p1"})])
+            [Case(name=s.PHOTO, inputs=str(path), metadata={"id": "p1"})]
+        )
         assert record["photo_hashes"] == {"p1": hashlib.sha256(received[0]).hexdigest()}
 
-    @pytest.mark.parametrize("name", [s.PHOTO, s.NEGATIVE_PHOTO, s.WEBP_PHOTO, s.PHOTO_STEM])
+    @pytest.mark.parametrize(
+        "name", [s.PHOTO, s.NEGATIVE_PHOTO, s.WEBP_PHOTO, s.PHOTO_STEM]
+    )
     def test_the_read_and_the_record_use_the_same_media_type(
         self, tmp_path, monkeypatch, name
     ):
@@ -810,8 +913,12 @@ class TestPhotoRecord:
 
         def read(data, media_type, model):
             seen["read"] = media_type
-            return transcribe.ArtRead(ArtNumberReading(art_legible="not_visible"), "test",
-                                      RunUsage(requests=1), rotated=False)
+            return transcribe.ArtRead(
+                ArtNumberReading(art_legible="not_visible"),
+                "test",
+                RunUsage(requests=1),
+                rotated=False,
+            )
 
         def record(data, media_type):
             seen["record"] = media_type
@@ -821,7 +928,8 @@ class TestPhotoRecord:
         monkeypatch.setattr(eval_transcription, "upright", record)
         eval_transcription.get_art_number_reading(path, model="test")
         eval_transcription.photo_metadata(
-            [Case(name=name, inputs=str(path), metadata={"id": "p1"})])
+            [Case(name=name, inputs=str(path), metadata={"id": "p1"})]
+        )
         assert seen["read"] == seen["record"]
 
     def test_a_missing_photo_is_none_and_its_read_fails(self, paths, monkeypatch):
@@ -831,18 +939,32 @@ class TestPhotoRecord:
         assert [f.name for f in report.failures] == ["b"]
 
     def test_one_entry_per_photo_whatever_the_repeat(self, paths, monkeypatch):
-        self.run(paths, monkeypatch, self.ROWS, {"a": b"one", "b": b"two"}, "--repeat", "3")
+        self.run(
+            paths, monkeypatch, self.ROWS, {"a": b"one", "b": b"two"}, "--repeat", "3"
+        )
         assert list((self.saved(paths).experiment_metadata or {})["photo_hashes"]) == [
-            "p1", "p2"]
+            "p1",
+            "p2",
+        ]
 
     def test_limit_hashes_only_the_cases_run(self, paths, monkeypatch):
-        self.run(paths, monkeypatch, self.ROWS, {"a": b"one", "b": b"two"}, "--limit", "1")
-        assert list((self.saved(paths).experiment_metadata or {})["photo_hashes"]) == ["p1"]
+        self.run(
+            paths, monkeypatch, self.ROWS, {"a": b"one", "b": b"two"}, "--limit", "1"
+        )
+        assert list((self.saved(paths).experiment_metadata or {})["photo_hashes"]) == [
+            "p1"
+        ]
 
-    @pytest.mark.parametrize("rows,problem", [
-        (f"p1,a,g1,back,,{RIGHT},\n,b,g2,back,,{RIGHT},\n", "b has no id"),
-        (f"p1,a,g1,back,,{RIGHT},\np1,b,g2,back,,{RIGHT},\n", "id p1 is on more than one row"),
-    ])
+    @pytest.mark.parametrize(
+        "rows,problem",
+        [
+            (f"p1,a,g1,back,,{RIGHT},\n,b,g2,back,,{RIGHT},\n", "b has no id"),
+            (
+                f"p1,a,g1,back,,{RIGHT},\np1,b,g2,back,,{RIGHT},\n",
+                "id p1 is on more than one row",
+            ),
+        ],
+    )
     def test_a_blank_or_repeated_id_stops_before_any_read(
         self, paths, monkeypatch, capsys, rows, problem
     ):
@@ -851,7 +973,9 @@ class TestPhotoRecord:
         assert problem in capsys.readouterr().out
         assert not (paths / "results").exists()
 
-    def test_a_repeated_id_past_the_limit_does_not_stop_the_run(self, paths, monkeypatch):
+    def test_a_repeated_id_past_the_limit_does_not_stop_the_run(
+        self, paths, monkeypatch
+    ):
         """Only the cases run are keyed, so only they must be unique."""
         rows = self.ROWS + f"p2,c,g3,back,,{RIGHT},\n"
         assert self.run(paths, monkeypatch, rows, {"a": b"one"}, "--limit", "1") == 0
@@ -870,10 +994,20 @@ class TestBaselineWarnings:
     """--baseline: the output schema, user message and photos must match, or
     the diff compares more than the one change being tested."""
 
-    SETTINGS = {"max_tokens": 4096, "thinking": "not sent", "timeout": 60,
-                "client_retries": 2, "output_retries": 1}
-    RUN = {"schema": "s1", "user_message": "u1", "versions": "v1",
-           "model_settings": SETTINGS, "photo_hashes": {"p1": "h1", "p2": "h2"}}
+    SETTINGS = {
+        "max_tokens": 4096,
+        "thinking": "not sent",
+        "timeout": 60,
+        "client_retries": 2,
+        "output_retries": 1,
+    }
+    RUN = {
+        "schema": "s1",
+        "user_message": "u1",
+        "versions": "v1",
+        "model_settings": SETTINGS,
+        "photo_hashes": {"p1": "h1", "p2": "h2"},
+    }
 
     def warnings(self, **baseline):
         return eval_transcription.baseline_warnings(baseline, self.RUN)
@@ -899,8 +1033,10 @@ class TestBaselineWarnings:
         is what goes with it unseen."""
         then = {**self.SETTINGS, "max_tokens": 1024, "client_retries": 0}
         [warning] = self.warnings(**{**self.RUN, "model_settings": then})
-        assert warning == ("warning: the model settings differ from the baseline's "
-                           "(client_retries: 0 -> 2, max_tokens: 1024 -> 4096)")
+        assert warning == (
+            "warning: the model settings differ from the baseline's "
+            "(client_retries: 0 -> 2, max_tokens: 1024 -> 4096)"
+        )
 
     def test_a_setting_in_one_record_only_warns(self):
         then = {k: v for k, v in self.SETTINGS.items() if k != "thinking"}
@@ -908,16 +1044,20 @@ class TestBaselineWarnings:
         assert "thinking: None -> not sent" in warning
 
     def test_photo_differences_are_named_by_id(self):
-        warnings = self.warnings(**{**self.RUN, "photo_hashes": {"p1": "h0", "p3": "h3"}})
-        assert warnings == ["warning: photos changed: p1",
-                            "warning: photos only in the baseline: p3",
-                            "warning: photos only in this run: p2"]
+        warnings = self.warnings(
+            **{**self.RUN, "photo_hashes": {"p1": "h0", "p3": "h3"}}
+        )
+        assert warnings == [
+            "warning: photos changed: p1",
+            "warning: photos only in the baseline: p3",
+            "warning: photos only in this run: p2",
+        ]
 
     def test_a_photo_missing_now_counts_as_changed(self):
         run = {**self.RUN, "photo_hashes": {"p1": None}}
         assert eval_transcription.baseline_warnings(
-            {**self.RUN, "photo_hashes": {"p1": "h1"}}, run) == [
-                "warning: photos changed: p1"]
+            {**self.RUN, "photo_hashes": {"p1": "h1"}}, run
+        ) == ["warning: photos changed: p1"]
 
     def test_a_baseline_from_before_the_fields_says_not_recorded(self):
         assert self.warnings(model="m", prompt="abc") == [
@@ -925,7 +1065,8 @@ class TestBaselineWarnings:
             "warning: the user message is not recorded in the baseline",
             "warning: the versions line is not recorded in the baseline",
             "warning: the model settings are not recorded in the baseline",
-            "warning: the photo record is not recorded in the baseline"]
+            "warning: the photo record is not recorded in the baseline",
+        ]
 
     def test_main_prints_them_before_any_read(self, paths, monkeypatch, capsys):
         """End to end: a saved run, one photo byte changed, then --baseline."""
@@ -939,8 +1080,15 @@ class TestBaselineWarnings:
             return ArtNumberReading(art_legible="not_visible")
 
         monkeypatch.setattr(eval_transcription, "get_art_number_reading", read)
-        record.run(paths, monkeypatch, record.ROWS, {"a": b"one", "b": b"twO"},
-                   "--baseline", str(baseline), "--no-save")
+        record.run(
+            paths,
+            monkeypatch,
+            record.ROWS,
+            {"a": b"one", "b": b"twO"},
+            "--baseline",
+            str(baseline),
+            "--no-save",
+        )
         out = capsys.readouterr().out
         assert "warning: photos changed: p2" in out
         assert out.index("warning: photos changed") < out.index("READ")
@@ -962,7 +1110,10 @@ class TestCallRecord:
         report = self.run(paths, monkeypatch, "--repeat", "2")
         assert [r.metrics["requests"] for r in report.cases] == [1, 1]
         assert all(r.metrics["input_tokens"] > 0 for r in report.cases)
-        assert [r.attributes["reported_model"] for r in report.cases] == ["test", "test"]
+        assert [r.attributes["reported_model"] for r in report.cases] == [
+            "test",
+            "test",
+        ]
 
     def test_the_header_totals_the_reads(self, paths, monkeypatch):
         report = self.run(paths, monkeypatch, "--repeat", "3")
@@ -983,8 +1134,10 @@ class TestCallRecord:
         assert (meta["model"], meta["reported_model"]) == ("test", "test")
 
     def test_two_reported_names_are_both_listed(self):
-        cases = [SimpleNamespace(attributes={"reported_model": m}, metrics={})
-                 for m in ("m-2", "m-1", "m-2")]
+        cases = [
+            SimpleNamespace(attributes={"reported_model": m}, metrics={})
+            for m in ("m-2", "m-1", "m-2")
+        ]
         report = cast(EvaluationReport, SimpleNamespace(cases=cases))
         assert eval_transcription.call_metadata(report)["reported_model"] == "m-1, m-2"
 
@@ -992,13 +1145,20 @@ class TestCallRecord:
         report = cast(EvaluationReport, SimpleNamespace(cases=[]))
         assert eval_transcription.call_metadata(report) == {
             "reported_model": None,
-            "usage": dict.fromkeys(eval_transcription.USAGE_FIELDS, 0)}
+            "usage": dict.fromkeys(eval_transcription.USAGE_FIELDS, 0),
+        }
 
     def test_the_header_records_the_settings_sent(self, paths, monkeypatch):
         meta = self.run(paths, monkeypatch).experiment_metadata or {}
         assert meta["model_settings"] == transcribe.SETTINGS_RECORD
-        assert {"client_retries", "output_retries", "thinking", "effort", "max_tokens",
-                "timeout"} <= set(meta["model_settings"])
+        assert {
+            "client_retries",
+            "output_retries",
+            "thinking",
+            "effort",
+            "max_tokens",
+            "timeout",
+        } <= set(meta["model_settings"])
 
     def test_the_printed_header_shows_them(self, paths, monkeypatch, capsys):
         self.run(paths, monkeypatch)
@@ -1010,7 +1170,6 @@ class TestCallRecord:
 class TestReplay:
     """--replay end to end: a saved report's reads, rescored by main() with
     no API call."""
-
 
     @pytest.fixture
     def harness(self, paths, monkeypatch):
@@ -1033,8 +1192,17 @@ class TestReplay:
         report = Dataset(
             name="source",
             cases=[Case(name=n, inputs=tmp_path / n) for n in reads],
-        ).evaluate_sync(task, repeat=repeat, max_concurrency=1, metadata={
-            "model": "source:model", "prompt": "abc", "repeat": repeat, **metadata})
+        ).evaluate_sync(
+            task,
+            repeat=repeat,
+            max_concurrency=1,
+            metadata={
+                "model": "source:model",
+                "prompt": "abc",
+                "repeat": repeat,
+                **metadata,
+            },
+        )
         path = tmp_path / "source.json"
         path.write_bytes(EvaluationReportAdapter.dump_json(report))
         return path
@@ -1058,11 +1226,16 @@ class TestReplay:
             (paths / "photos" / photo).write_bytes(b"not an image")
         (paths / "manifest.csv").write_text(
             f"{HEADER}\np1,a,g1,back,,{RIGHT},\n"
-            f"p2,n,g1,front,{NO_ART_NUMBER},{NO_ART_NUMBER},\n", encoding="utf-8")
+            f"p2,n,g1,front,{NO_ART_NUMBER},{NO_ART_NUMBER},\n",
+            encoding="utf-8",
+        )
 
         def analyses(report):
-            return {a.title: a.rows for a in report.analyses
-                    if isinstance(a, TableResult) and a.title != "garment-sides"}
+            return {
+                a.title: a.rows
+                for a in report.analyses
+                if isinstance(a, TableResult) and a.title != "garment-sides"
+            }
 
         monkeypatch.setattr("sys.argv", ["eval", "--model", "test", "--repeat", "3"])
         assert eval_transcription.main() == 0
@@ -1081,8 +1254,9 @@ class TestReplay:
 
     def test_saved_reads_are_scored_against_todays_manifest(self, harness, monkeypatch):
         source = self.source(harness, {"a": [RIGHT, RIGHT, WRONG]})
-        report, _ = self.replay(harness, monkeypatch, source,
-                                f"p1,a,g1,back,,{RIGHT},\n")
+        report, _ = self.replay(
+            harness, monkeypatch, source, f"p1,a,g1,back,,{RIGHT},\n"
+        )
         [table] = [a for a in report.analyses if a.title == "base per photo"]
         assert isinstance(table, TableResult)
         [row] = table.rows
@@ -1090,79 +1264,143 @@ class TestReplay:
 
     def test_it_records_the_source_and_the_scoring_commit(self, harness, monkeypatch):
         source = self.source(harness, {"a": [RIGHT] * 3})
-        report, saved = self.replay(harness, monkeypatch, source,
-                                    f"p1,a,g1,back,,{RIGHT},\n", "--note", "check")
+        report, saved = self.replay(
+            harness, monkeypatch, source, f"p1,a,g1,back,,{RIGHT},\n", "--note", "check"
+        )
         meta = report.experiment_metadata or {}
         assert meta["replay_of"] == "source.json"
-        assert (meta["model"], meta["prompt"], meta["repeat"]) == ("source:model", "abc", 3)
-        assert (meta["commit"], meta["dirty"], meta["note"]) == ("abc1234", False, "check")
+        assert (meta["model"], meta["prompt"], meta["repeat"]) == (
+            "source:model",
+            "abc",
+            3,
+        )
+        assert (meta["commit"], meta["dirty"], meta["note"]) == (
+            "abc1234",
+            False,
+            "check",
+        )
         assert saved.name.endswith("-source_model-replay.json")
 
     def test_it_copies_what_the_model_saw_from_the_source(self, harness, monkeypatch):
         """The reads came from the source's user message, schema and photos,
         not today's."""
-        source = self.source(harness, {"a": [RIGHT]}, user_message="def", schema="ghi",
-                             photos="jkl", photo_hashes={"p1": "mno"})
-        report, _ = self.replay(harness, monkeypatch, source, f"p1,a,g1,back,,{RIGHT},\n")
+        source = self.source(
+            harness,
+            {"a": [RIGHT]},
+            user_message="def",
+            schema="ghi",
+            photos="jkl",
+            photo_hashes={"p1": "mno"},
+        )
+        report, _ = self.replay(
+            harness, monkeypatch, source, f"p1,a,g1,back,,{RIGHT},\n"
+        )
         meta = report.experiment_metadata or {}
-        assert (meta["user_message"], meta["schema"], meta["photos"], meta["photo_hashes"]) == (
-            "def", "ghi", "jkl", {"p1": "mno"})
+        assert (
+            meta["user_message"],
+            meta["schema"],
+            meta["photos"],
+            meta["photo_hashes"],
+        ) == ("def", "ghi", "jkl", {"p1": "mno"})
 
     def test_it_copies_the_sources_versions(self, harness, monkeypatch):
         """The libraries that made the reads, so --baseline against a replay
         compares them; the scoring run's are pinned by its commit."""
         source = self.source(harness, {"a": [RIGHT]}, versions="old")
-        report, _ = self.replay(harness, monkeypatch, source, f"p1,a,g1,back,,{RIGHT},\n")
+        report, _ = self.replay(
+            harness, monkeypatch, source, f"p1,a,g1,back,,{RIGHT},\n"
+        )
         assert (report.experiment_metadata or {})["versions"] == "old"
 
     def test_a_source_from_before_the_fields_records_none(self, harness, monkeypatch):
         """Not today's values: those would claim the reads saw them."""
         source = self.source(harness, {"a": [RIGHT]})
-        report, _ = self.replay(harness, monkeypatch, source, f"p1,a,g1,back,,{RIGHT},\n")
+        report, _ = self.replay(
+            harness, monkeypatch, source, f"p1,a,g1,back,,{RIGHT},\n"
+        )
         meta = report.experiment_metadata or {}
-        assert (meta["user_message"], meta["schema"], meta["photos"],
-                meta["photo_hashes"], meta["versions"]) == (None, None, None, None, None)
+        assert (
+            meta["user_message"],
+            meta["schema"],
+            meta["photos"],
+            meta["photo_hashes"],
+            meta["versions"],
+        ) == (None, None, None, None, None)
         assert (meta["model_settings"], meta["reported_model"], meta["usage"]) == (
-            None, None, None)
+            None,
+            None,
+            None,
+        )
 
     def test_it_copies_the_sources_calls(self, harness, monkeypatch):
         """The settings, model name and usage of the calls that made the reads.
         A replay makes no call, so it records none of its own."""
         usage = {"requests": 3, "input_tokens": 30}
-        source = self.source(harness, {"a": [RIGHT]}, model_settings={"max_tokens": 1},
-                             reported_model="m-1", usage=usage)
-        report, _ = self.replay(harness, monkeypatch, source, f"p1,a,g1,back,,{RIGHT},\n")
+        source = self.source(
+            harness,
+            {"a": [RIGHT]},
+            model_settings={"max_tokens": 1},
+            reported_model="m-1",
+            usage=usage,
+        )
+        report, _ = self.replay(
+            harness, monkeypatch, source, f"p1,a,g1,back,,{RIGHT},\n"
+        )
         meta = report.experiment_metadata or {}
         assert (meta["model_settings"], meta["reported_model"], meta["usage"]) == (
-            {"max_tokens": 1}, "m-1", usage)
+            {"max_tokens": 1},
+            "m-1",
+            usage,
+        )
 
     def test_a_failed_source_read_fails_again(self, harness, monkeypatch):
         """The photo keeps its --repeat runs, so the lost read still counts against it."""
         source = self.source(harness, {"a": [RIGHT, None, None], "b": [None] * 3})
-        report, _ = self.replay(harness, monkeypatch, source,
-                                f"p1,a,g1,back,,{RIGHT},\np2,b,g2,back,,{RIGHT},\n")
+        report, _ = self.replay(
+            harness,
+            monkeypatch,
+            source,
+            f"p1,a,g1,back,,{RIGHT},\np2,b,g2,back,,{RIGHT},\n",
+        )
         assert (len(report.cases), len(report.failures)) == (1, 5)
 
     def test_photos_on_one_side_only_are_named_and_not_scored(
         self, harness, monkeypatch, capsys
     ):
         source = self.source(harness, {"a": [RIGHT], "gone": [RIGHT]})
-        report, _ = self.replay(harness, monkeypatch, source,
-                                f"p1,a,g1,back,,{RIGHT},\np2,new,g2,back,,{RIGHT},\n")
+        report, _ = self.replay(
+            harness,
+            monkeypatch,
+            source,
+            f"p1,a,g1,back,,{RIGHT},\np2,new,g2,back,,{RIGHT},\n",
+        )
         assert [c.name for c in report.cases] == ["a"]
         out = capsys.readouterr().out
         assert "not scored: gone" in out and "not scored: new" in out
 
     def test_a_dirty_tree_warns(self, harness, monkeypatch, capsys):
-        monkeypatch.setattr(eval_transcription, "git",
-                            lambda *a: " M x.py" if a[0] == "status" else "abc1234")
+        monkeypatch.setattr(
+            eval_transcription,
+            "git",
+            lambda *a: " M x.py" if a[0] == "status" else "abc1234",
+        )
         source = self.source(harness, {"a": [RIGHT]})
-        report, _ = self.replay(harness, monkeypatch, source, f"p1,a,g1,back,,{RIGHT},\n")
+        report, _ = self.replay(
+            harness, monkeypatch, source, f"p1,a,g1,back,,{RIGHT},\n"
+        )
         assert (report.experiment_metadata or {})["dirty"] is True
         assert "warning: uncommitted changes" in capsys.readouterr().out
 
-    @pytest.mark.parametrize("flags", [["--no-save"], ["--model", "test"], ["--repeat", "3"],
-                                       ["--limit", "1"], ["--baseline", "x.json"]])
+    @pytest.mark.parametrize(
+        "flags",
+        [
+            ["--no-save"],
+            ["--model", "test"],
+            ["--repeat", "3"],
+            ["--limit", "1"],
+            ["--baseline", "x.json"],
+        ],
+    )
     def test_flags_it_sets_itself_are_rejected(self, monkeypatch, flags):
         monkeypatch.setattr("sys.argv", ["eval", "--replay", "x.json", *flags])
         with pytest.raises(SystemExit) as exc:
@@ -1178,8 +1416,9 @@ class TestBaseOnlyRow:
         assert score(None, "ABC") == {}
 
     def test_per_photo_and_the_rates_leave_it_out(self):
-        rows, scalars = per_photo({"a": [CORRECT, NOT_READ], "b": [WRONG_AND_SURE] * 2},
-                                  expected={"b": None})
+        rows, scalars = per_photo(
+            {"a": [CORRECT, NOT_READ], "b": [WRONG_AND_SURE] * 2}, expected={"b": None}
+        )
         _, without = per_photo({"a": [CORRECT, NOT_READ]})
         assert list(rows) == ["a"]
         assert scalars == without
@@ -1192,7 +1431,9 @@ class TestLoadManifest:
     at call time — the same rule as the transcribe patch target in CLAUDE.md.
     """
 
-    def write(self, tmp_path, monkeypatch, body, header="photo,expected_art_number,note"):
+    def write(
+        self, tmp_path, monkeypatch, body, header="photo,expected_art_number,note"
+    ):
         manifest = tmp_path / "manifest.csv"
         manifest.write_text(header + "\n" + body, encoding="utf-8")
         monkeypatch.setattr(eval_transcription, "MANIFEST", manifest)
@@ -1248,16 +1489,18 @@ class TestLoadManifest:
         self.write(tmp_path, monkeypatch, legacy)
         before = [(c.name, c.expected_output, c.metadata) for c in load_manifest()]
         self.write(
-            tmp_path, monkeypatch,
-            'a,123456789,"ART. 123456789",faded\n'
-            "b,NONE,NONE,\n"
-            "c,,,\n",
+            tmp_path,
+            monkeypatch,
+            'a,123456789,"ART. 123456789",faded\nb,NONE,NONE,\nc,,,\n',
             header="photo,expected_art_number,expected_art_line,note",
         )
-        assert [(c.name, c.expected_output, c.metadata) for c in load_manifest()] == before
+        assert [
+            (c.name, c.expected_output, c.metadata) for c in load_manifest()
+        ] == before
 
     def test_id_changes_only_its_own_metadata(self, tmp_path, monkeypatch):
         """`id` keys the photo record; nothing scored reads it."""
+
         def view():
             cases = load_manifest()
             ids = [(c.metadata or {}).pop("id") for c in cases]
@@ -1266,8 +1509,12 @@ class TestLoadManifest:
         legacy = "a,123456789,faded\nb,NONE,\nc,,\n"
         self.write(tmp_path, monkeypatch, legacy)
         ids_before, before = view()
-        self.write(tmp_path, monkeypatch, "p1,a,123456789,faded\np2,b,NONE,\np3,c,,\n",
-                   header="id,photo,expected_art_number,note")
+        self.write(
+            tmp_path,
+            monkeypatch,
+            "p1,a,123456789,faded\np2,b,NONE,\np3,c,,\n",
+            header="id,photo,expected_art_number,note",
+        )
         ids_after, after = view()
         assert (ids_before, ids_after) == (["", ""], ["p1", "p2"])
         assert after == before
@@ -1275,15 +1522,18 @@ class TestLoadManifest:
     def test_scored_columns_keep_every_old_case(self, tmp_path, monkeypatch):
         """Adding the base-exact columns can't move the legacy metrics against
         a baseline: every old case stays, with the same expected value and note."""
-        def legacy_view():
-            return [(c.name, c.expected_output, (c.metadata or {})["note"])
-                    for c in load_manifest()]
 
-        self.write(tmp_path, monkeypatch,
-                   f"a,{s.EXPECTED_CODE},faded\nb,NONE,\nc,,\n")
+        def legacy_view():
+            return [
+                (c.name, c.expected_output, (c.metadata or {})["note"])
+                for c in load_manifest()
+            ]
+
+        self.write(tmp_path, monkeypatch, f"a,{s.EXPECTED_CODE},faded\nb,NONE,\nc,,\n")
         before = legacy_view()
         self.write(
-            tmp_path, monkeypatch,
+            tmp_path,
+            monkeypatch,
             f"p1,a,g1,back,{s.EXPECTED_CODE},,UNKNOWN,faded\n"
             "p2,b,g1,front,NONE,NONE,NONE,\n"
             "p3,c,g2,back,,,,\n",
@@ -1293,30 +1543,48 @@ class TestLoadManifest:
 
     FULL = "id,photo,garment,side,expected_art_number,expected_art_base,note"
 
-    def test_a_base_only_row_is_a_case_with_no_legacy_value(self, tmp_path, monkeypatch):
-        self.write(tmp_path, monkeypatch, f"p1,a,g1,back,,{s.EXPECTED_CODE},\n",
-                   header=self.FULL)
+    def test_a_base_only_row_is_a_case_with_no_legacy_value(
+        self, tmp_path, monkeypatch
+    ):
+        self.write(
+            tmp_path,
+            monkeypatch,
+            f"p1,a,g1,back,,{s.EXPECTED_CODE},\n",
+            header=self.FULL,
+        )
         [case] = load_manifest()
         assert case.expected_output is None
-        assert case.metadata == {"id": "p1", "note": "", "garment": "g1", "side": "back",
-                                 "expected_art_base": s.EXPECTED_CODE}
+        assert case.metadata == {
+            "id": "p1",
+            "note": "",
+            "garment": "g1",
+            "side": "back",
+            "expected_art_base": s.EXPECTED_CODE,
+        }
 
     def test_legacy_unknown_beside_a_base_warns_and_keeps_the_row(
         self, tmp_path, monkeypatch, capsys
     ):
-        self.write(tmp_path, monkeypatch, f"p1,a,g1,back,UNKNOWN,{s.EXPECTED_CODE},\n",
-                   header=self.FULL)
+        self.write(
+            tmp_path,
+            monkeypatch,
+            f"p1,a,g1,back,UNKNOWN,{s.EXPECTED_CODE},\n",
+            header=self.FULL,
+        )
         [case] = load_manifest()
         assert case.expected_output is None
         out = capsys.readouterr().out
         assert "UNKNOWN" in out and "skipping" not in out
 
-    @pytest.mark.parametrize("legacy,base", [("", ""), ("", "UNKNOWN"), ("UNKNOWN", "")])
+    @pytest.mark.parametrize(
+        "legacy,base", [("", ""), ("", "UNKNOWN"), ("UNKNOWN", "")]
+    )
     def test_a_row_with_neither_value_is_skipped_with_one_line(
         self, tmp_path, monkeypatch, capsys, legacy, base
     ):
-        self.write(tmp_path, monkeypatch, f"p1,a,g1,back,{legacy},{base},\n",
-                   header=self.FULL)
+        self.write(
+            tmp_path, monkeypatch, f"p1,a,g1,back,{legacy},{base},\n", header=self.FULL
+        )
         assert load_manifest() == []
         out = capsys.readouterr().out
         assert out.count("\n") == 1 and "skipping a" in out

@@ -16,10 +16,14 @@ from labels.schemas import ArtNumberReading
 from tests import synthetic as s
 
 ROOT = Path(__file__).resolve().parent.parent
-READING = ArtNumberReading(art_number_raw=s.SPLIT_SI_9, art_legible="clear").model_dump()
+READING = ArtNumberReading(
+    art_number_raw=s.SPLIT_SI_9, art_legible="clear"
+).model_dump()
 
 
-@pytest.mark.parametrize("revision", ["listing-tool-00007-zzz", None], ids=["on Cloud Run", "off Cloud Run"])
+@pytest.mark.parametrize(
+    "revision", ["listing-tool-00007-zzz", None], ids=["on Cloud Run", "off Cloud Run"]
+)
 def test_insert_item_stores_the_read(pg_conn: psycopg.Connection, revision):
     item_id, received_at = uuid4(), datetime.now(UTC)
     db.insert_item(
@@ -53,7 +57,9 @@ def test_import_and_create_app_build_no_client():
         "    import app, app.db, app.photos, app.sheet\n"
         "    app.create_app()\n"
     )
-    result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True
+    )
     assert result.returncode == 0, result.stderr
 
 
@@ -72,7 +78,9 @@ def test_connect_is_lazy_iam_autocommit_with_timeouts(connector):
     conn = db.connect()
     db.connect()
 
-    connector.assert_called_once_with(refresh_strategy="lazy", timeout=db.CONNECT_TIMEOUT_S)
+    connector.assert_called_once_with(
+        refresh_strategy="lazy", timeout=db.CONNECT_TIMEOUT_S
+    )
     assert conn is connector.return_value.connect.return_value
     connector.return_value.connect.assert_called_with(
         "zz-project:zz-region:zz-pg",
@@ -96,7 +104,9 @@ def _item(conn: psycopg.Connection, value_shown: str | None = s.SPLIT_SI_9):
     reading = (
         READING
         if value_shown
-        else ArtNumberReading(art_number_raw=None, art_legible="not_visible").model_dump()
+        else ArtNumberReading(
+            art_number_raw=None, art_legible="not_visible"
+        ).model_dump()
     )
     db.insert_item(
         conn,
@@ -150,7 +160,9 @@ def test_confirm_stores_the_value_as_entered_and_the_outcome(
     "second, result",
     [
         pytest.param(s.SPLIT_SI_8, "repeated", id="same value"),
-        pytest.param(f" {s.SPLIT_SI_8.lower()}", "repeated", id="same under D5's comparison"),
+        pytest.param(
+            f" {s.SPLIT_SI_8.lower()}", "repeated", id="same under D5's comparison"
+        ),
         pytest.param(s.SPLIT_SI_9, "conflict", id="different value"),
     ],
 )
@@ -188,21 +200,35 @@ def test_a_confirm_on_an_unknown_id_changes_nothing(pg_conn: psycopg.Connection)
         pytest.param("0" + s.SPLIT_SI_9, id="edited, with a leading zero"),
     ],
 )
-def test_a_confirmed_item_gives_its_stored_final_value(pg_conn: psycopg.Connection, final_value):
+def test_a_confirmed_item_gives_its_stored_final_value(
+    pg_conn: psycopg.Connection, final_value
+):
     item_id = _item(pg_conn)
     assert _confirm(pg_conn, item_id, final_value) == "confirmed"
-    assert db.confirmed_final_value(pg_conn, item_id=item_id) == ("confirmed", final_value)
+    assert db.confirmed_final_value(pg_conn, item_id=item_id) == (
+        "confirmed",
+        final_value,
+    )
 
 
-@pytest.mark.parametrize("second", [s.SPLIT_SI_8, s.SPLIT_SI_9], ids=["repeated", "conflict"])
-def test_the_value_is_the_first_confirm_s_after_a_second(pg_conn: psycopg.Connection, second):
+@pytest.mark.parametrize(
+    "second", [s.SPLIT_SI_8, s.SPLIT_SI_9], ids=["repeated", "conflict"]
+)
+def test_the_value_is_the_first_confirm_s_after_a_second(
+    pg_conn: psycopg.Connection, second
+):
     item_id = _item(pg_conn)
     assert _confirm(pg_conn, item_id, s.SPLIT_SI_8) == "confirmed"
     _confirm(pg_conn, item_id, second)
-    assert db.confirmed_final_value(pg_conn, item_id=item_id) == ("confirmed", s.SPLIT_SI_8)
+    assert db.confirmed_final_value(pg_conn, item_id=item_id) == (
+        "confirmed",
+        s.SPLIT_SI_8,
+    )
 
 
-@pytest.mark.parametrize("value_shown", [s.SPLIT_SI_9, None], ids=["unconfirmed", "empty read"])
+@pytest.mark.parametrize(
+    "value_shown", [s.SPLIT_SI_9, None], ids=["unconfirmed", "empty read"]
+)
 def test_an_unconfirmed_item_gives_no_value(pg_conn: psycopg.Connection, value_shown):
     item_id = _item(pg_conn, value_shown=value_shown)
     assert db.confirmed_final_value(pg_conn, item_id=item_id) == ("unconfirmed", None)
@@ -212,7 +238,10 @@ def test_an_unknown_id_gives_no_value(pg_conn: psycopg.Connection):
     item_id = _item(pg_conn)
     _confirm(pg_conn, item_id, s.SPLIT_SI_9)
     assert db.confirmed_final_value(pg_conn, item_id=uuid4()) == ("not_found", None)
-    assert db.confirmed_final_value(pg_conn, item_id=item_id) == ("confirmed", s.SPLIT_SI_9)
+    assert db.confirmed_final_value(pg_conn, item_id=item_id) == (
+        "confirmed",
+        s.SPLIT_SI_9,
+    )
 
 
 def test_the_read_changes_nothing(pg_conn: psycopg.Connection):

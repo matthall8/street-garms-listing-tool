@@ -105,7 +105,9 @@ def insert_item(
     value_shown: str | None,
 ) -> None:
     """Store one read. The confirm columns stay NULL until a confirm."""
-    conn.execute(INSERT_ITEM, (item_id, received_at, revision, Jsonb(reading), value_shown))
+    conn.execute(
+        INSERT_ITEM, (item_id, received_at, revision, Jsonb(reading), value_shown)
+    )
 
 
 def confirm_item(
@@ -130,7 +132,9 @@ def confirm_item(
     return "repeated" if same else "conflict"
 
 
-def confirmed_final_value(conn: psycopg.Connection, *, item_id: UUID) -> FinalValueResult:
+def confirmed_final_value(
+    conn: psycopg.Connection, *, item_id: UUID
+) -> FinalValueResult:
     """A confirmed item's stored final value, as entered: ("confirmed",
     value). Otherwise ("unconfirmed", None), empty reads included, or
     ("not_found", None) if there is no such item. Reads only."""

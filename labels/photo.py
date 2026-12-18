@@ -32,7 +32,10 @@ def upright(data: bytes, media_type: str) -> tuple[bytes, str]:
         img = Image.open(BytesIO(data))
     except UnidentifiedImageError:
         return data, media_type
-    if img.getexif().get(ExifTags.Base.Orientation) not in range(2, 9) or img.format not in _SAVE_AS:
+    if (
+        img.getexif().get(ExifTags.Base.Orientation) not in range(2, 9)
+        or img.format not in _SAVE_AS
+    ):
         return data, media_type
 
     save_format, out_type = _SAVE_AS[img.format]

@@ -113,8 +113,14 @@ class TestDockerfile:
         """One source for the Node version: frontend/.nvmrc, which CI's
         frontend job and `nvm use` read too."""
         nvmrc = (ROOT / "frontend" / ".nvmrc").read_text().strip().removeprefix("v")
-        images = [args.split()[0] for keyword, args in _instructions(self.text) if keyword == "FROM"]
-        node_tags = [image.partition(":")[2] for image in images if image.startswith("node:")]
+        images = [
+            args.split()[0]
+            for keyword, args in _instructions(self.text)
+            if keyword == "FROM"
+        ]
+        node_tags = [
+            image.partition(":")[2] for image in images if image.startswith("node:")
+        ]
         assert len(node_tags) == 1, f"expected one node: stage, found {images}"
         assert node_tags[0].split("-")[0] == nvmrc
 
@@ -122,23 +128,29 @@ class TestDockerfile:
 class TestBroadCopyCheck:
     """The check itself, on invented lines."""
 
-    @pytest.mark.parametrize("line", [
-        "COPY . .",
-        "COPY ./ /srv/app/",
-        "ADD . /srv/app",
-        "COPY * ./",
-        "COPY --chown=app . .",
-        'COPY [".", "/srv/app"]',
-        "COPY . \\\n    /srv/app",
-    ])
+    @pytest.mark.parametrize(
+        "line",
+        [
+            "COPY . .",
+            "COPY ./ /srv/app/",
+            "ADD . /srv/app",
+            "COPY * ./",
+            "COPY --chown=app . .",
+            'COPY [".", "/srv/app"]',
+            "COPY . \\\n    /srv/app",
+        ],
+    )
     def test_flags_a_broad_copy(self, line):
         assert len(_broad_copies(line)) == 1
 
-    @pytest.mark.parametrize("line", [
-        "COPY pyproject.toml uv.lock ./",
-        "COPY app ./app",
-        "COPY --from=builder /srv/app/.venv ./.venv",
-        "COPY --from=ghcr.io/example/tool:1.0 / /opt/tool",
-    ])
+    @pytest.mark.parametrize(
+        "line",
+        [
+            "COPY pyproject.toml uv.lock ./",
+            "COPY app ./app",
+            "COPY --from=builder /srv/app/.venv ./.venv",
+            "COPY --from=ghcr.io/example/tool:1.0 / /opt/tool",
+        ],
+    )
     def test_allows_an_explicit_copy(self, line):
         assert _broad_copies(line) == []

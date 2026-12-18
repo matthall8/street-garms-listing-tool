@@ -19,7 +19,9 @@ HOOKS = ROOT / ".claude" / "hooks"
 
 pytestmark = [
     pytest.mark.skipif(shutil.which("jq") is None, reason="the hooks need jq"),
-    pytest.mark.skipif(not (ROOT / ".venv" / "bin" / "ruff").exists(), reason="no .venv"),
+    pytest.mark.skipif(
+        not (ROOT / ".venv" / "bin" / "ruff").exists(), reason="no .venv"
+    ),
 ]
 
 
@@ -76,7 +78,9 @@ class TestStopHook:
 
     def test_passing_tests_let_the_turn_end(self, project):
         (project / "test_x.py").write_text("def test_x():\n    assert True\n")
-        assert run("stop-tests.sh", project, {"stop_hook_active": False}).returncode == 0
+        assert (
+            run("stop-tests.sh", project, {"stop_hook_active": False}).returncode == 0
+        )
 
     def test_second_stop_is_let_through(self, project):
         """The loop guard: a failure the agent can't fix must not block forever."""

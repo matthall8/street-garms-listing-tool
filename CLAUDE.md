@@ -44,6 +44,7 @@ These boundaries are enforced by `tests/test_boundaries.py::TestImportGraph`.
 | tests | `.venv/bin/python -m pytest` — offline, no API key |
 | real-Postgres tests | `docker run -d --rm --name listing-tool-pg -e POSTGRES_PASSWORD=test -p 127.0.0.1:5432:5432 postgres:18.7`, then the tests with `TEST_DATABASE_URL=postgresql://postgres:test@localhost:5432/postgres`; the same tag as CI's service |
 | lint | `.venv/bin/ruff check .` — rules in `pyproject.toml` |
+| format | `.venv/bin/ruff format .` — `--check` to check without writing |
 | types | `.venv/bin/pyright` — basic mode, config in `pyproject.toml` |
 | frontend install | in `frontend/`: `nvm use`, then `npm ci` — Node version from `.nvmrc` |
 | add a frontend dependency | in `frontend/`: `npm install --save-exact <pkg>@<version>` (`-D` for tools); commit `package-lock.json` with it |
@@ -53,7 +54,7 @@ These boundaries are enforced by `tests/test_boundaries.py::TestImportGraph`.
 | frontend lint | in `frontend/`: `npm run lint` |
 | frontend tests | in `frontend/`: `npm test` |
 | regenerate API types | after a route or model change: `.venv/bin/python tests/generate_openapi.py`, then in `frontend/`: `node scripts/generate-api-types.ts`; commit both outputs. The freshness tests in `tests/test_routes.py` and `frontend/scripts/` fail until both are regenerated |
-| CI | `.github/workflows/tests.yml`, on push/PR to main — Python: `uv sync --locked`, `ruff check`, `pyright` and `pytest -rs`, no catalogue, no key, with a `postgres:18.7` service and `TEST_DATABASE_URL` set, so the real-Postgres tests must run. Frontend: `npm ci`, build, type check, lint and tests, Node from `.nvmrc`. Docker: builds the image, checks the database, storage and Sheets clients import in it, starts it on a non-default `PORT` and checks `GET /` and one built asset that `index.html` names |
+| CI | `.github/workflows/tests.yml`, on push/PR to main — Python: `uv sync --locked`, `ruff check`, `ruff format --check`, `pyright` and `pytest -rs`, no catalogue, no key, with a `postgres:18.7` service and `TEST_DATABASE_URL` set, so the real-Postgres tests must run. Frontend: `npm ci`, build, type check, lint and tests, Node from `.nvmrc`. Docker: builds the image, checks the database, storage and Sheets clients import in it, starts it on a non-default `PORT` and checks `GET /` and one built asset that `index.html` names |
 | CLI | `.venv/bin/python main.py <label.jpg>` |
 | web | `.venv/bin/uvicorn --factory app:create_app` — the API, and at `/` the built frontend after `npm run build`; in development, `npm run dev` serves the frontend and proxies `/items` to it |
 | image build | `docker build --platform linux/amd64 -t listing-tool:local .` — for Cloud Run, the frontend built in a Node stage; `.dockerignore` lets in only what `tests/test_docker_image.py` allows, so no catalogue |

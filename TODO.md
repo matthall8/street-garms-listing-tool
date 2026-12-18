@@ -143,8 +143,8 @@ flags, the catalogue lookup or unconfirmed results come into scope, or for
 a quiet moment.
 
 - **split-steps-4-5**: split steps 4 (product decisions, one per branch)
-  and 5 (renames, including `matched_art` → `resolved_key`, `miss` →
-  `no_key`; GLOSSARY.md, *Renamed*)
+  and 5 (renames; `matched_art` → `resolved_key` and `miss` → `no_key`
+  are done; GLOSSARY.md, *Renamed*)
 - **flag-scorer**: per read, flagged and silent error (wrong and not
   flagged); per garment-side, silent error if any read is, unflagged if
   2 of 3 reads are correct and unflagged. Prints correct/wrong ×
@@ -207,8 +207,6 @@ a quiet moment.
   drop them or name their source; move the eval-run working rules to
   `evals/README.md`; point the code-shaped allowlist at
   `PATTERN_EXEMPT_*` rather than restating it
-- **cli-errors**: `cli()` in `main.py` prints a traceback on an API
-  failure; `capture()` in `app/routes.py` already handles it
 - **harness-types**: `get_art_number_reading` guesses the image type
   itself, not through `ACCEPTED`. A HEIC in the manifest would fail at
   the API
@@ -273,9 +271,6 @@ a quiet moment.
 - **season-triage**: 70 parser/catalogue season disagreements,
   untriaged (`tests/report_art_number.py`): spot-check ten for parser
   bug vs catalogue typo
-- **season-tables**: `SI_SEASON` and `CP_MODERN_SEASON` are built by a
-  comprehension over a range at import, the formula CLAUDE.md forbids.
-  Write both as literal dicts; no change in behaviour
 
 ### Out of phase 1
 - **data-matrix**: Data Matrix ADR (new number; 0002 is taken) and
@@ -345,6 +340,16 @@ sort them into a section.
   `Read(...)` ask list should cover `deploy/config.env`, now named private
   data, so agents don't read the staff addresses into context. A
   `.claude/` branch
+- **cp-season-trim**: drop `CP_MODERN_SEASON`'s keys past the
+  catalogue's checked range (`22`-`29`), after **season-triage**; a
+  behaviour change
+- **post-edit-format**: run `ruff format` in `.claude/`'s post-edit hook,
+  beside `ruff check` (needs my approval)
+- **resolve-type-hints**: type hints on `resolve()`'s arguments
+  (`labels/catalogue.py`)
+- **format-in-check-lists**: the reviewer's step 4 and `/open-pr` step 2
+  name CI's checks but not `ruff format --check .`; add it (a `.claude/`
+  change), or let **ci-check-script** absorb it
 - **weekly-quality-query**: the review rate isn't stored (`items` holds
   `reading` only), so a weekly query needs a replay through
   `from_reading()`, not SQL; related to **monitoring**

@@ -22,7 +22,9 @@ async def raises_after_starting(scope, receive, send):
 
 
 def test_no_matched_route_logs_the_method_only(caplog):
-    client = TestClient(LogUnhandledErrors(raises_before_responding), raise_server_exceptions=False)
+    client = TestClient(
+        LogUnhandledErrors(raises_before_responding), raise_server_exceptions=False
+    )
     with caplog.at_level(logging.WARNING):
         response = client.get(f"/{RAW}")
 

@@ -121,13 +121,15 @@ def _extraction(source: str) -> Extraction:
         legibility="clear",
         all_reads=[],
         flags=[],
-        catalogue_match="miss",
-        matched_art=None,
+        catalogue_match="no_key",
+        resolved_key=None,
         needs_review=False,
     )
 
 
-def _image(fmt: str, size: tuple[int, int] = (4, 4), mode: str = "RGB", **options) -> bytes:
+def _image(
+    fmt: str, size: tuple[int, int] = (4, 4), mode: str = "RGB", **options
+) -> bytes:
     """A real image, built at runtime as tests/test_photo.py does."""
     out = io.BytesIO()
     Image.new(mode, size).save(out, format=fmt, **options)
@@ -135,7 +137,11 @@ def _image(fmt: str, size: tuple[int, int] = (4, 4), mode: str = "RGB", **option
 
 
 # One real tiny image per accepted type: the upload checks open every upload.
-IMAGES = {"image/jpeg": _image("JPEG"), "image/png": _image("PNG"), "image/webp": _image("WEBP")}
+IMAGES = {
+    "image/jpeg": _image("JPEG"),
+    "image/png": _image("PNG"),
+    "image/webp": _image("WEBP"),
+}
 
 
 CAP = 7_500_000  # the API's 10,000,000 base64 bytes, as raw bytes
@@ -147,7 +153,12 @@ def _upload_of(size: int) -> dict:
 
 
 def _chunk(kind: bytes, data: bytes) -> bytes:
-    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return (
+        struct.pack(">I", len(data))
+        + kind
+        + data
+        + struct.pack(">I", zlib.crc32(kind + data))
+    )
 
 
 def _png_of(size: int) -> bytes:
@@ -196,7 +207,10 @@ def dist(tmp_path):
 
 
 def test_the_frontend_build_is_taken_from_the_package():
-    assert app_package.FRONTEND_DIST == Path(__file__).resolve().parent.parent / "frontend" / "dist"
+    assert (
+        app_package.FRONTEND_DIST
+        == Path(__file__).resolve().parent.parent / "frontend" / "dist"
+    )
 
 
 def test_with_a_build_the_root_serves_index_html_and_its_assets(make_client, dist):
@@ -217,7 +231,9 @@ def test_with_a_build_the_html_is_revalidated_on_every_load(make_client, dist, p
 
 
 @pytest.mark.parametrize("path", ["/", "/index.html"])
-def test_with_a_build_a_revalidation_is_a_304_that_keeps_no_cache(make_client, dist, path):
+def test_with_a_build_a_revalidation_is_a_304_that_keeps_no_cache(
+    make_client, dist, path
+):
     client = make_client(dist)
     etag = client.get(path).headers["etag"]
     response = client.get(path, headers={"If-None-Match": etag})
@@ -308,7 +324,7 @@ def test_items_returns_only_the_id_and_the_value_shown(client, extract_calls, st
     assert set(body) == {"id", "value_shown"}  # ADR-0008, D3, D4
     assert body["value_shown"] == "TESTCODE"
 
-    (item_id, _, _), = stored["photo"]
+    ((item_id, _, _),) = stored["photo"]
     (row,) = stored["insert"]
     assert body["id"] == str(item_id) == str(row["item_id"])
     assert extract_calls[0]["source"] == str(item_id)  # never the filename
@@ -320,7 +336,9 @@ def test_items_one_id_per_upload(client, extract_calls, stored):
     assert first != second
 
 
-def test_items_sends_the_upload_unchanged_to_the_store_and_the_read(client, extract_calls, stored):
+def test_items_sends_the_upload_unchanged_to_the_store_and_the_read(
+    client, extract_calls, stored
+):
     """D9: the bytes stored are the bytes read, and the object's content type
     is the validated media type, not the client's header."""
     client.post("/items", files=_photo("image/jpeg; charset=binary"))
@@ -345,8 +363,9 @@ def test_items_stores_the_row(client, extract_calls, stored):
 def test_items_empty_read_returns_null_and_stores_null(client, stored, monkeypatch):
     empty = _extraction("")
     empty.art_number_raw, empty.art_base, empty.legibility = None, None, "not_visible"
-    monkeypatch.setattr(routes, "read_bytes",
-                        lambda art, source="": (empty, _art_read("not_visible")))
+    monkeypatch.setattr(
+        routes, "read_bytes", lambda art, source="": (empty, _art_read("not_visible"))
+    )
 
     response = client.post("/items", files=_photo())
     assert response.status_code == 200
@@ -359,7 +378,9 @@ def test_items_empty_read_returns_null_and_stores_null(client, stored, monkeypat
 @pytest.mark.parametrize(
     "revision", ["listing-tool-00007-zzz", None], ids=["on Cloud Run", "off Cloud Run"]
 )
-def test_items_stores_the_revision(client, extract_calls, stored, monkeypatch, revision):
+def test_items_stores_the_revision(
+    client, extract_calls, stored, monkeypatch, revision
+):
     if revision is None:
         monkeypatch.delenv("K_REVISION", raising=False)
     else:
@@ -374,32 +395,44 @@ def test_items_stores_the_revision(client, extract_calls, stored, monkeypatch, r
         pytest.param({}, 400, routes.NO_PHOTO, id="no photo"),
         pytest.param(
             {"art_photo": ("a.gif", io.BytesIO(b"x"), "image/gif")},
-            400, routes.NOT_AN_IMAGE, id="wrong type",
+            400,
+            routes.NOT_AN_IMAGE,
+            id="wrong type",
         ),
         # The API doesn't take HEIC, so it's refused before any call.
         pytest.param(
             {"art_photo": ("label", io.BytesIO(b"x"), "image/heic")},
-            400, routes.NOT_AN_IMAGE, id="heic",
+            400,
+            routes.NOT_AN_IMAGE,
+            id="heic",
         ),
         pytest.param(
             {"art_photo": ("label", io.BytesIO(b"x"), "image/heif")},
-            400, routes.NOT_AN_IMAGE, id="heif",
+            400,
+            routes.NOT_AN_IMAGE,
+            id="heif",
         ),
         pytest.param(
             {"details_photo": ("b.png", io.BytesIO(b"y"), "image/png")},
-            400, routes.NO_PHOTO, id="a second photo alone",
+            400,
+            routes.NO_PHOTO,
+            id="a second photo alone",
         ),
         pytest.param(_upload_of(CAP + 1), 413, routes.TOO_LARGE, id="too large"),
     ],
 )
-def test_items_rejected_upload_stores_nothing(client, extract_calls, stored, files, status, detail):
+def test_items_rejected_upload_stores_nothing(
+    client, extract_calls, stored, files, status, detail
+):
     response = client.post("/items", files=files)
     assert response.status_code == status
     assert response.json() == {"detail": detail}  # fixed: never the client's media type
     assert stored["photo"] == [] and extract_calls == [] and stored["insert"] == []
 
 
-def test_items_empty_file_field_is_a_400_and_stores_nothing(client, extract_calls, stored):
+def test_items_empty_file_field_is_a_400_and_stores_nothing(
+    client, extract_calls, stored
+):
     """A browser sends the field with an empty filename when no file is chosen.
     Built by hand because httpx leaves out an empty filename."""
     body = (
@@ -409,7 +442,9 @@ def test_items_empty_file_field_is_a_400_and_stores_nothing(client, extract_call
         b"\r\n--b--\r\n"
     )
     response = client.post(
-        "/items", content=body, headers={"Content-Type": "multipart/form-data; boundary=b"}
+        "/items",
+        content=body,
+        headers={"Content-Type": "multipart/form-data; boundary=b"},
     )
     assert response.status_code == 400
     assert response.json() == {"detail": routes.NO_PHOTO}
@@ -479,26 +514,45 @@ def _without_content_type(data: bytes) -> dict:
         + data
         + b"\r\n--b--\r\n"
     )
-    return {"content": body, "headers": {"Content-Type": "multipart/form-data; boundary=b"}}
+    return {
+        "content": body,
+        "headers": {"Content-Type": "multipart/form-data; boundary=b"},
+    }
 
 
 @pytest.mark.parametrize(
     "data, media_type, status, detail",
     [
         pytest.param(
-            _image("PNG", size=(8001, 1), mode="1"), "image/png", 413, routes.TOO_LARGE,
+            _image("PNG", size=(8001, 1), mode="1"),
+            "image/png",
+            413,
+            routes.TOO_LARGE,
             id="wider than 8000 px",
         ),
         pytest.param(
-            _image("PNG", size=(1, 8001), mode="1"), "image/png", 413, routes.TOO_LARGE,
+            _image("PNG", size=(1, 8001), mode="1"),
+            "image/png",
+            413,
+            routes.TOO_LARGE,
             id="taller than 8000 px",
         ),
-        pytest.param(_broken_png(), "image/png", 400, routes.NOT_AN_IMAGE, id="fails verify"),
         pytest.param(
-            IMAGES["image/png"], "image/jpeg", 400, routes.NOT_AN_IMAGE, id="png declared jpeg"
+            _broken_png(), "image/png", 400, routes.NOT_AN_IMAGE, id="fails verify"
         ),
         pytest.param(
-            IMAGES["image/jpeg"], "image/webp", 400, routes.NOT_AN_IMAGE, id="jpeg declared webp"
+            IMAGES["image/png"],
+            "image/jpeg",
+            400,
+            routes.NOT_AN_IMAGE,
+            id="png declared jpeg",
+        ),
+        pytest.param(
+            IMAGES["image/jpeg"],
+            "image/webp",
+            400,
+            routes.NOT_AN_IMAGE,
+            id="jpeg declared webp",
         ),
         pytest.param(b"x", "image/jpeg", 400, routes.NOT_AN_IMAGE, id="not an image"),
     ],
@@ -526,8 +580,12 @@ def test_items_decompression_bomb_is_a_413_and_stores_nothing(
     "data, media_type",
     [
         pytest.param(_mpo(), "image/jpeg", id="mpo declared jpeg"),
-        pytest.param(_image("PNG", size=(8000, 1), mode="1"), "image/png", id="8000 px wide"),
-        pytest.param(_image("PNG", size=(1, 8000), mode="1"), "image/png", id="8000 px tall"),
+        pytest.param(
+            _image("PNG", size=(8000, 1), mode="1"), "image/png", id="8000 px wide"
+        ),
+        pytest.param(
+            _image("PNG", size=(1, 8000), mode="1"), "image/png", id="8000 px tall"
+        ),
     ],
 )
 def test_items_image_check_accepts(client, extract_calls, stored, data, media_type):
@@ -543,7 +601,9 @@ def test_items_no_content_type_is_taken_as_jpeg(client, extract_calls, stored):
     assert extract_calls[0]["art"] == (PHOTO, "image/jpeg")
 
 
-def test_items_no_content_type_on_another_format_is_not_an_image(client, extract_calls, stored):
+def test_items_no_content_type_on_another_format_is_not_an_image(
+    client, extract_calls, stored
+):
     response = client.post("/items", **_without_content_type(IMAGES["image/png"]))
     assert response.status_code == 400
     assert response.json() == {"detail": routes.NOT_AN_IMAGE}
@@ -598,7 +658,9 @@ def test_the_reading_rebuilt_from_an_extraction_is_the_reading_read():
     original = ArtNumberReading(
         art_number_raw=s.SPLIT_SI_9,
         art_legible="partial",
-        ambiguous_characters=[AmbiguousCharacter(position=5, reading="Q", alternative="O")],
+        ambiguous_characters=[
+            AmbiguousCharacter(position=5, reading="Q", alternative="O")
+        ],
     )
     extraction = from_reading(original, source="zz-item")
     assert ArtNumberReading.model_validate(routes._reading(extraction)) == original
@@ -612,9 +674,23 @@ UPLOAD_ID = "0b5e1d2c-0000-4000-8000-0000000a1b2c"
 # Decision 4 of the observability brief, by name: a key added to
 # RECORD_FIELDS without changing this list fails here.
 ALLOWLIST = {
-    "status", "error", "legibility", "commit", "prompt", "model", "reported_model",
-    "read_ms", "requests", "input_tokens", "output_tokens", "cache_read_tokens",
-    "cache_write_tokens", "upload_bytes", "width", "height", "rotated",
+    "status",
+    "error",
+    "legibility",
+    "commit",
+    "prompt",
+    "model",
+    "reported_model",
+    "read_ms",
+    "requests",
+    "input_tokens",
+    "output_tokens",
+    "cache_read_tokens",
+    "cache_write_tokens",
+    "upload_bytes",
+    "width",
+    "height",
+    "rotated",
 }
 
 # How each status is reached: what to make fail, if anything.
@@ -666,14 +742,23 @@ def test_an_ok_record_has_the_read_and_the_upload(records, monkeypatch):
     assert fields["model"] == ART_MODEL
     assert fields["reported_model"] == REPORTED
     assert isinstance(fields["read_ms"], int) and fields["read_ms"] >= 0
-    assert {f: fields[f] for f in USAGE_FIELDS} == {f: getattr(USAGE, f) for f in USAGE_FIELDS}
-    assert (fields["upload_bytes"], fields["width"], fields["height"]) == (len(PHOTO), 6, 5)
+    assert {f: fields[f] for f in USAGE_FIELDS} == {
+        f: getattr(USAGE, f) for f in USAGE_FIELDS
+    }
+    assert (fields["upload_bytes"], fields["width"], fields["height"]) == (
+        len(PHOTO),
+        6,
+        5,
+    )
     assert fields["rotated"] is False
 
 
 def test_a_rotated_read_says_so(records, monkeypatch):
-    monkeypatch.setattr(routes, "read_bytes",
-                        lambda art, source="": (_extraction(source), _art_read(rotated=True)))
+    monkeypatch.setattr(
+        routes,
+        "read_bytes",
+        lambda art, source="": (_extraction(source), _art_read(rotated=True)),
+    )
     (record,) = records("ok")
     assert record.json_fields["rotated"] is True
 
@@ -713,7 +798,9 @@ def test_the_record_prompt_fingerprint_is_the_eval_reports(records):
     an eval report header does."""
     (record,) = records("ok")
     header = eval_transcription.run_metadata(
-        argparse.Namespace(model="test", limit=None, repeat=1, note=None), manifest=Path(__file__))
+        argparse.Namespace(model="test", limit=None, repeat=1, note=None),
+        manifest=Path(__file__),
+    )
     assert record.json_fields["prompt"] == header["prompt"]
 
 
@@ -792,7 +879,9 @@ def test_the_confirm_request_carries_only_the_final_value():
 
 
 def test_an_extra_field_is_refused(client, confirms):
-    response = _confirm(client, {"final_value": s.SPLIT_SI_9, "value_shown": s.SPLIT_SI_8})
+    response = _confirm(
+        client, {"final_value": s.SPLIT_SI_9, "value_shown": s.SPLIT_SI_8}
+    )
     assert response.status_code == 400
     assert response.json() == {"detail": routes.INVALID_REQUEST}
     assert confirms["connect"] == 0
@@ -804,7 +893,9 @@ def test_an_extra_field_is_refused(client, confirms):
         pytest.param("", routes.FINAL_VALUE_BLANK, id="empty"),
         pytest.param(" \t ", routes.FINAL_VALUE_BLANK, id="whitespace only"),
         pytest.param(s.GATE_UNREADABLE_MARK, routes.FINAL_VALUE_UNREADABLE, id="a ?"),
-        pytest.param("?" + s.SPLIT_SI_9, routes.FINAL_VALUE_UNREADABLE, id="a leading ?"),
+        pytest.param(
+            "?" + s.SPLIT_SI_9, routes.FINAL_VALUE_UNREADABLE, id="a leading ?"
+        ),
     ],
 )
 def test_a_blank_or_unreadable_final_value_is_refused_before_the_database(
@@ -821,10 +912,14 @@ def test_a_blank_or_unreadable_final_value_is_refused_before_the_database(
     [
         pytest.param("empty_read", 400, routes.NOTHING_TO_CONFIRM, id="empty read"),
         pytest.param("not_found", 404, routes.ITEM_NOT_FOUND, id="unknown ID"),
-        pytest.param("conflict", 409, routes.ALREADY_CONFIRMED, id="repeat, different value"),
+        pytest.param(
+            "conflict", 409, routes.ALREADY_CONFIRMED, id="repeat, different value"
+        ),
     ],
 )
-def test_a_refused_confirm_has_a_fixed_message(client, confirms, result, status, detail):
+def test_a_refused_confirm_has_a_fixed_message(
+    client, confirms, result, status, detail
+):
     confirms["result"] = result
     response = _confirm(client, {"final_value": s.SPLIT_SI_9})
     assert response.status_code == status
@@ -840,7 +935,9 @@ def test_the_empty_read_refusal_does_not_say_there_is_no_number():
     assert "ART number" not in routes.NOTHING_TO_CONFIRM
 
 
-def test_a_repeat_with_the_same_value_makes_no_append_and_answers_unknown(client, confirms):
+def test_a_repeat_with_the_same_value_makes_no_append_and_answers_unknown(
+    client, confirms
+):
     """D7, as amended: a lost response followed by a retap. The first confirm
     may or may not have reached the Sheet, so the repeat says neither."""
     first = _confirm(client, {"final_value": s.SPLIT_SI_9})
@@ -851,7 +948,9 @@ def test_a_repeat_with_the_same_value_makes_no_append_and_answers_unknown(client
     assert confirms["appended"] == [s.SPLIT_SI_9]
 
 
-def test_a_failed_append_answers_failed_and_logs_one_line(client, confirms, monkeypatch, caplog):
+def test_a_failed_append_answers_failed_and_logs_one_line(
+    client, confirms, monkeypatch, caplog
+):
     """D7, as amended: the confirm stands, so a 200; the screen handles
     `failed`. The log line has the step and the class, never the value."""
     monkeypatch.setattr(routes.sheet, "add_to_sheet", _fails)
@@ -868,7 +967,9 @@ def test_a_failed_append_answers_failed_and_logs_one_line(client, confirms, monk
         assert leak not in caplog.text
 
 
-def test_an_unhandled_exception_is_a_json_500_and_one_log_line(client, confirms, monkeypatch, caplog):
+def test_an_unhandled_exception_is_a_json_500_and_one_log_line(
+    client, confirms, monkeypatch, caplog
+):
     """app/errors.py: _append runs outside any try in confirm_item, so its
     exception is unhandled. One record, with the route's template and the
     class: no traceback, message, value or item ID, from any logger."""
@@ -886,7 +987,10 @@ def test_an_unhandled_exception_is_a_json_500_and_one_log_line(client, confirms,
     assert response.json() == {"detail": SERVER_ERROR}
     (record,) = caplog.records
     assert record.name == "app.errors"
-    assert record.getMessage() == "POST /items/{item_id}/confirm failed: error=RuntimeError"
+    assert (
+        record.getMessage()
+        == "POST /items/{item_id}/confirm failed: error=RuntimeError"
+    )
     assert record.exc_info is None and record.exc_text is None
     for leak in (RAW, s.SPLIT_SI_9, ITEM_ID, "Traceback"):
         assert leak not in caplog.text
@@ -991,7 +1095,12 @@ def test_post_to_sheet_failed_append_answers_failed_and_logs_one_line(
 @pytest.mark.parametrize(
     "result, status, detail",
     [
-        pytest.param(("unconfirmed", None), 409, routes.NOT_CONFIRMED, id="unconfirmed or empty read"),
+        pytest.param(
+            ("unconfirmed", None),
+            409,
+            routes.NOT_CONFIRMED,
+            id="unconfirmed or empty read",
+        ),
         pytest.param(("not_found", None), 404, routes.ITEM_NOT_FOUND, id="unknown ID"),
     ],
 )
@@ -1048,7 +1157,10 @@ SENT = s.SPLIT_SI_9
         pytest.param({"json": {"value": SENT}}, id="missing field"),
         pytest.param({"json": {"final_value": [SENT]}}, id="wrong type"),
         pytest.param(
-            {"content": f'{{"final_value": "{SENT}"', "headers": {"Content-Type": "application/json"}},
+            {
+                "content": f'{{"final_value": "{SENT}"',
+                "headers": {"Content-Type": "application/json"},
+            },
             id="not JSON",
         ),
     ],
@@ -1068,7 +1180,9 @@ def test_a_confirm_on_an_id_that_is_not_a_uuid_is_a_400(client, confirms):
     assert SENT not in response.text
 
 
-def test_a_text_field_for_the_photo_is_a_400_that_echoes_nothing(client, extract_calls, stored):
+def test_a_text_field_for_the_photo_is_a_400_that_echoes_nothing(
+    client, extract_calls, stored
+):
     """POST /items takes a form upload: a plain text art_photo fails validation."""
     response = client.post("/items", data={"art_photo": SENT})
     assert response.status_code == 400
@@ -1108,9 +1222,13 @@ def test_the_openapi_schema_documents_the_sheet_outcome_on_both_routes(client):
     three values."""
     schema = client.app.openapi()
     for path in ("/items/{item_id}/confirm", "/items/{item_id}/post-to-sheet"):
-        (content,) = schema["paths"][path]["post"]["responses"]["200"]["content"].values()
+        (content,) = schema["paths"][path]["post"]["responses"]["200"][
+            "content"
+        ].values()
         assert content["schema"] == {"$ref": "#/components/schemas/SheetOutcome"}
-    assert "requestBody" not in schema["paths"]["/items/{item_id}/post-to-sheet"]["post"]
+    assert (
+        "requestBody" not in schema["paths"]["/items/{item_id}/post-to-sheet"]["post"]
+    )
     outcome = schema["components"]["schemas"]["SheetOutcome"]
     assert outcome["properties"]["sheet"]["enum"] == ["sent", "failed", "unknown"]
     assert outcome["required"] == ["sheet"]
@@ -1147,8 +1265,10 @@ def test_every_app_line_is_json_with_a_severity_and_no_value(
         raise RuntimeError(f"{RAW} {ITEM_ID} {final_value}")
 
     monkeypatch.setattr(routes, "_append", raises)
-    _confirm(TestClient(client.app, raise_server_exceptions=False),
-             {"final_value": s.SPLIT_SI_9})
+    _confirm(
+        TestClient(client.app, raise_server_exceptions=False),
+        {"final_value": s.SPLIT_SI_9},
+    )
 
     lines = app_lines()
     assert [line["severity"] for line in lines] == ["INFO", "ERROR", "ERROR"]
@@ -1164,14 +1284,18 @@ def test_a_handled_and_an_unhandled_failure_name_the_route_alike(
     from scope["route"]: the same APIRoute, so one spelling."""
     monkeypatch.setattr(routes.db, "connect", _fails)
     _confirm(client, {"final_value": s.SPLIT_SI_9})
-    monkeypatch.setattr(routes.db, "connect", contextmanager(lambda: (yield "a connection")))
+    monkeypatch.setattr(
+        routes.db, "connect", contextmanager(lambda: (yield "a connection"))
+    )
 
     def raises(route, final_value):
         raise RuntimeError(RAW)
 
     monkeypatch.setattr(routes, "_append", raises)
-    _confirm(TestClient(client.app, raise_server_exceptions=False),
-             {"final_value": s.SPLIT_SI_9})
+    _confirm(
+        TestClient(client.app, raise_server_exceptions=False),
+        {"final_value": s.SPLIT_SI_9},
+    )
 
     handled, unhandled = app_lines()
     assert handled["step"] == "confirm"
@@ -1179,7 +1303,13 @@ def test_a_handled_and_an_unhandled_failure_name_the_route_alike(
 
 
 def test_each_route_is_named_by_its_template(client):
-    named = {routes._route(r.endpoint) for r in routes.router.routes if isinstance(r, APIRoute)}
+    named = {
+        routes._route(r.endpoint)
+        for r in routes.router.routes
+        if isinstance(r, APIRoute)
+    }
     assert named == {
-        "POST /items", "POST /items/{item_id}/confirm", "POST /items/{item_id}/post-to-sheet",
+        "POST /items",
+        "POST /items/{item_id}/confirm",
+        "POST /items/{item_id}/post-to-sheet",
     }

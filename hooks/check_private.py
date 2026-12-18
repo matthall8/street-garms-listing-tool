@@ -50,7 +50,12 @@ IMAGE_NAME = re.compile(r"[\w./-]*\w\.(?:jpe?g|png|heic|heif|webp)\b", re.IGNORE
 
 # Where CLAUDE.md allows code-shaped literals. Whole files, or one region of
 # a file, found by name in its staged version.
-PATTERN_EXEMPT_FILES = {"uv.lock", "tests/synthetic.py", "evals/manifest.example.csv", "frontend/package-lock.json"}
+PATTERN_EXEMPT_FILES = {
+    "uv.lock",
+    "tests/synthetic.py",
+    "evals/manifest.example.csv",
+    "frontend/package-lock.json",
+}
 PATTERN_EXEMPT_REGIONS = {
     "labels/transcribe.py": "ART_PROMPT",
     "labels/art_number.py": "__doc__",
@@ -120,7 +125,9 @@ class Private:
     def compile_photos(self) -> None:
         """One pattern over the filenames of every manifest loaded, so a
         second manifest adds to the first rather than replacing it."""
-        alternatives = sorted({fold(f) for f in self.filenames if f}, key=len, reverse=True)
+        alternatives = sorted(
+            {fold(f) for f in self.filenames if f}, key=len, reverse=True
+        )
         if alternatives:
             body = "|".join(re.escape(a).replace(r"\ ", r"\s+") for a in alternatives)
             self.photos = re.compile(r"(?<!\w)(?:" + body + r")(?!\w)", re.IGNORECASE)
@@ -130,8 +137,12 @@ class Private:
         longer token; `-` and `.` are edges, so names built from the project
         ID are caught too."""
         if self.config:
-            body = "|".join(re.escape(v) for v in sorted(self.config, key=len, reverse=True))
-            self.config_pattern = re.compile(r"(?<!\w)(?:" + body + r")(?!\w)", re.IGNORECASE)
+            body = "|".join(
+                re.escape(v) for v in sorted(self.config, key=len, reverse=True)
+            )
+            self.config_pattern = re.compile(
+                r"(?<!\w)(?:" + body + r")(?!\w)", re.IGNORECASE
+            )
 
 
 def load_catalogue(path: Path, private: Private) -> None:
@@ -242,13 +253,15 @@ def code_hits(line: str, private: Private, lengths: list[int]) -> list[tuple[str
             last = idx[j + length - 1]
             if last + 1 < len(line) and line[last + 1].isalnum():
                 continue
-            value = joined[j:j + length]
+            value = joined[j : j + length]
             if kind := private.codes.get(value):
                 hits.append((kind, value))
     return hits
 
 
-def private_hits(line: str, private: Private, lengths: list[int]) -> list[tuple[str, str]]:
+def private_hits(
+    line: str, private: Private, lengths: list[int]
+) -> list[tuple[str, str]]:
     hits = code_hits(line, private, lengths) if lengths else []
     if private.names:
         folded = fold(line)
@@ -258,7 +271,10 @@ def private_hits(line: str, private: Private, lengths: list[int]) -> list[tuple[
     if private.photos is not None:
         hits += [("photo_filename", fold(m)) for m in private.photos.findall(line)]
     if private.config_pattern is not None:
-        hits += [(private.config[m.lower()], m.lower()) for m in private.config_pattern.findall(line)]
+        hits += [
+            (private.config[m.lower()], m.lower())
+            for m in private.config_pattern.findall(line)
+        ]
     return hits
 
 
@@ -277,7 +293,11 @@ class FileChange:
 def unquote(path: str) -> str:
     path = path.rstrip("\t")
     if path.startswith('"') and path.endswith('"'):
-        path = re.sub(r'\\(["\\])', r"\1", path[1:-1]).replace(r"\t", "\t").replace(r"\n", "\n")
+        path = (
+            re.sub(r'\\(["\\])', r"\1", path[1:-1])
+            .replace(r"\t", "\t")
+            .replace(r"\n", "\n")
+        )
     return path
 
 
@@ -369,7 +389,9 @@ def exempt_lines(source: str | None, region: str) -> set[int] | None:
     return set()
 
 
-def git_bytes(*args: str, input: bytes | None = None, ok: tuple[int, ...] = (0,)) -> bytes:
+def git_bytes(
+    *args: str, input: bytes | None = None, ok: tuple[int, ...] = (0,)
+) -> bytes:
     result = subprocess.run(
         ["git", "-c", "core.quotePath=false", *args],
         input=input,
@@ -387,7 +409,9 @@ def git(*args: str, input: bytes | None = None, ok: tuple[int, ...] = (0,)) -> s
 def read_blobs(rev: str, paths: list[str]) -> dict[str, str | None]:
     """Files as committed at `rev` (":" for the index), None where absent,
     from one git process."""
-    out = git_bytes("cat-file", "--batch", input="".join(f"{rev}{p}\n" for p in paths).encode())
+    out = git_bytes(
+        "cat-file", "--batch", input="".join(f"{rev}{p}\n" for p in paths).encode()
+    )
     blobs: dict[str, str | None] = {}
     pos = 0
     for path in paths:
@@ -398,7 +422,7 @@ def read_blobs(rev: str, paths: list[str]) -> dict[str, str | None]:
         if len(header) == 3:  # <sha> <type> <size>, then the content
             size = int(header[2])
             if header[1] == b"blob":
-                blobs[path] = out[pos:pos + size].decode("utf-8", errors="replace")
+                blobs[path] = out[pos : pos + size].decode("utf-8", errors="replace")
             pos += size + 1
     return blobs
 
@@ -463,7 +487,9 @@ def check_md5(
     )
 
 
-def find_ledger(show: Callable[[str], str | None], header: re.Pattern) -> tuple[str, str] | None:
+def find_ledger(
+    show: Callable[[str], str | None], header: re.Pattern
+) -> tuple[str, str] | None:
     """The first ledger file with a table under `header`, and its text."""
     for name in LEDGER_FILES:
         text = show(name)
@@ -472,7 +498,9 @@ def find_ledger(show: Callable[[str], str | None], header: re.Pattern) -> tuple[
     return None
 
 
-def message_lines(text: str, comment: str) -> tuple[list[tuple[int, str]], list[tuple[int, str]]]:
+def message_lines(
+    text: str, comment: str
+) -> tuple[list[tuple[int, str]], list[tuple[int, str]]]:
     """The message up to the `commit -v` scissors line: every line, and the
     lines that aren't comments. Without an editor (`-m`, `-F`) git keeps
     comment lines, so the real-value checks read every line; the patterns
@@ -490,7 +518,9 @@ def private_file(roots: list[Path], name: str) -> Path:
     main one, which is the only place it exists. The main worktree is the
     parent of the common git dir; in a submodule that parent holds no data
     file, so the lookup misses and the check skips, as with no file at all."""
-    return next((root / name for root in roots if (root / name).exists()), roots[0] / name)
+    return next(
+        (root / name for root in roots if (root / name).exists()), roots[0] / name
+    )
 
 
 class Parser(argparse.ArgumentParser):
@@ -533,7 +563,10 @@ def run(argv: list[str]) -> int:
     if manifest.exists():
         load_manifest(manifest, private)
     else:
-        print("check_private: no manifest; manifest and md5 checks skipped", file=sys.stderr)
+        print(
+            "check_private: no manifest; manifest and md5 checks skipped",
+            file=sys.stderr,
+        )
     if holdout.exists():
         load_manifest(holdout, private)
     else:
@@ -574,7 +607,11 @@ def run(argv: list[str]) -> int:
     # but ignore the held-out one, which is normal until the set exists. Once
     # its ledger has a row, a missing file means unchecked values, so block.
     found = find_ledger(show, HOLDOUT_LEDGER_HEADER)
-    if not holdout.exists() and found and last_ledger_md5(found[1], HOLDOUT_LEDGER_HEADER):
+    if (
+        not holdout.exists()
+        and found
+        and last_ledger_md5(found[1], HOLDOUT_LEDGER_HEADER)
+    ):
         problems.append(
             "no holdout manifest, but its md5 ledger has rows: its values can't be checked"
         )
@@ -587,7 +624,9 @@ def run(argv: list[str]) -> int:
         # tracked-image exception: a message, PR body or title holds no
         # filenames at all.
         if args.commit_msg:
-            comment = git("config", "--get", "core.commentChar", ok=(0, 1)).strip() or "#"
+            comment = (
+                git("config", "--get", "core.commentChar", ok=(0, 1)).strip() or "#"
+            )
             if comment == "auto":
                 comment = "#"
             text = args.commit_msg.read_text(encoding="utf-8", errors="replace")
@@ -602,7 +641,10 @@ def run(argv: list[str]) -> int:
             pattern_lines = lines
         findings |= net_findings(label, FileChange(added=lines), scan_private, allowed)
         findings |= net_findings(
-            label, FileChange(added=pattern_lines), lambda t: pattern_hits(t, lambda _: False), allowed
+            label,
+            FileChange(added=pattern_lines),
+            lambda t: pattern_hits(t, lambda _: False),
+            allowed,
         )
     else:
         tracked_paths: set[str] = set()
@@ -619,11 +661,22 @@ def run(argv: list[str]) -> int:
                 tracked_paths.update(filter(None, listing.split("\0")))
                 listed = True
             name = name.removeprefix("./")
-            return name in tracked_paths or any(p.endswith("/" + name) for p in tracked_paths)
+            return name in tracked_paths or any(
+                p.endswith("/" + name) for p in tracked_paths
+            )
 
         diff = git(
-            "diff", *diff_args, "--raw", "--patch", "--no-color", "--no-ext-diff",
-            "--no-textconv", "--find-renames", "-U0", "--src-prefix=a/", "--dst-prefix=b/",
+            "diff",
+            *diff_args,
+            "--raw",
+            "--patch",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--find-renames",
+            "-U0",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
         )
         for path, change in parse_diff(diff).items():
             findings |= net_findings(path, change, scan_private, allowed)
@@ -638,11 +691,17 @@ def run(argv: list[str]) -> int:
 
         paths = changed_paths(diff)
         for path in paths:
-            findings |= {(k, path, 0) for k, v in scan_private(path) if digest(v) not in allowed}
+            findings |= {
+                (k, path, 0) for k, v in scan_private(path) if digest(v) not in allowed
+            }
         if paths:
             ignored = git(
-                "check-ignore", "--no-index", "-z", "--stdin",
-                input="\0".join(paths).encode(), ok=(0, 1),
+                "check-ignore",
+                "--no-index",
+                "-z",
+                "--stdin",
+                input="\0".join(paths).encode(),
+                ok=(0, 1),
             )
             findings |= {("ignored_path", p, 0) for p in ignored.split("\0") if p}
 
@@ -668,7 +727,9 @@ def run(argv: list[str]) -> int:
                 problems.append(problem)
 
     # A value that is private is reported once, as private.
-    located = {(f, n) for t, f, n in findings if t not in ("code_shaped", "image_filename")}
+    located = {
+        (f, n) for t, f, n in findings if t not in ("code_shaped", "image_filename")
+    }
     findings = {
         (t, f, n)
         for t, f, n in findings
@@ -687,7 +748,10 @@ def main() -> int:
     except SystemExit:
         raise
     except BaseException as e:  # noqa: BLE001 — fail closed on anything
-        print(f"check_private: blocked by an internal error ({type(e).__name__})", file=sys.stderr)
+        print(
+            f"check_private: blocked by an internal error ({type(e).__name__})",
+            file=sys.stderr,
+        )
         return 1
 
 

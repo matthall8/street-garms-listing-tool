@@ -11,15 +11,9 @@ ArtLegibility = Literal["clear", "partial", "illegible", "not_visible"]
 class AmbiguousCharacter(BaseModel):
     """A character that has two visually plausible readings."""
 
-    position: int = Field(
-        description="1-based character position in the code."
-    )
-    reading: str = Field(
-        description="Best visual reading of the character."
-    )
-    alternative: str = Field(
-        description="Alternative visually plausible reading."
-    )
+    position: int = Field(description="1-based character position in the code.")
+    reading: str = Field(description="Best visual reading of the character.")
+    alternative: str = Field(description="Alternative visually plausible reading.")
 
 
 class ArtNumberReading(BaseModel):
@@ -70,5 +64,5 @@ class Extraction:
     all_reads: list
     flags: list
     catalogue_match: str
-    matched_art: str | None
+    resolved_key: str | None
     needs_review: bool
