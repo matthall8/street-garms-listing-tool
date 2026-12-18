@@ -340,6 +340,16 @@ sort them into a section.
   `Read(...)` ask list should cover `deploy/config.env`, now named private
   data, so agents don't read the staff addresses into context. A
   `.claude/` branch
+- **cp-season-trim**: drop `CP_MODERN_SEASON`'s keys past the
+  catalogue's checked range (`22`-`29`), after **season-triage**; a
+  behaviour change
+- **post-edit-format**: run `ruff format` in `.claude/`'s post-edit hook,
+  beside `ruff check` (needs my approval)
+- **resolve-type-hints**: type hints on `resolve()`'s arguments
+  (`labels/catalogue.py`)
+- **format-in-check-lists**: the reviewer's step 4 and `/open-pr` step 2
+  name CI's checks but not `ruff format --check .`; add it (a `.claude/`
+  change), or let **ci-check-script** absorb it
 - **weekly-quality-query**: the review rate isn't stored (`items` holds
   `reading` only), so a weekly query needs a replay through
   `from_reading()`, not SQL; related to **monitoring**
